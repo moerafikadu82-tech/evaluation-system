@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecturer Evaluation - Wollega University</title>
+<link rel="stylesheet" href="home.css">
+</head>
+<body id="top">
+<div class="topbar"><div class="container"><span>Wollega University · Lecturer Evaluation System</span><span>Supporting quality in teaching and learning</span></div></div>
+
+<header class="nav"><div class="container">
+  <a class="brand" href="#top">
+    <span class="mark"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></span>
+    <span><b>Wollega University</b><small>LECTURER EVALUATION</small></span>
+  </a>
+  <nav><a href="#colleges">Colleges</a><a href="#how">How it works</a><a href="#news">Announcements</a><a class="login" href="#colleges">Login</a></nav>
+</div></header>
+
+<section class="hero"><div class="container"><div>
+  <span class="tag">&bull; Your voice helps us grow</span>
+  <h1>Welcome to the <span>lecturer evaluation</span> system.</h1>
+  <p class="lead">Share thoughtful feedback on teaching at Wollega University. Choose your college and department to begin a clear, straightforward evaluation.</p>
+  <a class="cta" href="#colleges">Start an evaluation &rarr;</a>
+  <p class="note">For students, teachers, staff, and heads of department</p>
+</div></div></section>
+<div class="container"><div class="strip" id="strip"></div></div>
+
+<section id="colleges" class="pick"><div class="container">
+  <div class="sec-head">
+    <div><div class="eyebrow">Begin here</div><h2>Select your college</h2>
+    <p>Choose the college of the lecturer you want to evaluate. You will then pick your department and sign in with your ID.</p></div>
+    <span class="pill">Step 1 of 3</span>
+  </div>
+  <div class="cards" id="cards"></div>
+</div></section>
+
+<section class="info"><div class="container">
+  <div class="box dark" id="how">
+    <div class="eyebrow">A simple process</div><h2>How evaluation works</h2>
+    <div class="steps">
+      <div><div class="num">01</div><h3>Choose your college</h3><p>Select your college, then your department, from the cards above.</p></div>
+      <div><div class="num">02</div><h3>Sign in</h3><p>Log in with your student or staff ID to see the lecturers of your department.</p></div>
+      <div><div class="num">03</div><h3>Submit your feedback</h3><p>Pick a lecturer and course, rate each item, and add a comment.</p></div>
+    </div>
+  </div>
+  <div class="box news" id="news">
+    <div class="eyebrow">Stay informed</div><h2>Announcements</h2>
+    <article><span class="chip">Notice</span><h3>Evaluate only your own department</h3><p>You will see the lecturers of the department you sign in to.</p></article>
+    <article><span class="chip">Reminder</span><h3>Keep feedback constructive</h3><p>Specific, respectful comments are most useful for improving teaching.</p></article>
+  </div>
+</div></section>
+
+<footer><div class="container">
+  <div><b>Wollega University</b><p>Lecturer Evaluation System · A space for thoughtful feedback and continuous improvement in teaching and learning.</p></div>
+  <div><a href="#colleges">Colleges</a><a href="#how">How it works</a><a href="#top">Back to top</a></div>
+</div></footer>
+
+<script src="data.js"></script>
+<script>
+const svg = p => '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + '</svg>';
+// Simple line icons, one per college
+const ICON = {
+  "Engineering and Technology": '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-3 3-2.5-.5-.5-2.5z"/>',
+  "Natural and Computational Sciences": '<path d="M9 3h6M10 3v6L4 20h16L14 9V3"/>',
+  "Health and Medical Sciences": '<path d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.5A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z"/>',
+  "Agriculture and Natural Resources": '<path d="M11 20A7 7 0 0 1 4 13c0-6 7-10 16-10 0 9-4 17-9 17z"/><path d="M4 21c3-6 6-9 10-11"/>',
+  "Social Sciences and Education": '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
+  "Social Sciences and Humanities": '<circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0"/><circle cx="17" cy="9" r="3"/><path d="M17 15a5 5 0 0 1 5 5"/>',
+  "Business and Economics": '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>'
+};
+Object.keys(COLLEGES).forEach(c => {
+  $("cards").innerHTML += '<a class="card" href="departments.html?college=' + encodeURIComponent(c) + '"><div class="ico">' + svg(ICON[c]) + '</div><b>' + c + '</b><span>Select college &#8599;</span></a>';
+});
+const FEATURES = [
+  ["Thoughtful feedback", "Share what makes learning better", '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'],
+  ["Purposeful evaluation", "Focused on teaching quality", '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'],
+  ["Continuous improvement", "Small insights, lasting impact", '<path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>']
+];
+$("strip").innerHTML = FEATURES.map(([t, d, p]) => '<div><span class="ico">' + svg(p) + '</span><div><b>' + t + '</b><small>' + d + '</small></div></div>').join("");
+</script>
+</body>
+</html>

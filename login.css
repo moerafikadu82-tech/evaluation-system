@@ -1,0 +1,25 @@
+/* Header and background come from dept.css; this file styles the login card */
+.center { display: grid; place-items: center; padding: 50px 20px; }
+.login-card { position: relative; z-index: 2; width: 100%; max-width: 560px; background: #fff; border-radius: 20px; padding: 30px 44px 32px; overflow: hidden; box-shadow: 0 20px 50px rgba(23,54,95,.16); }
+.login-card::before, .login-card::after { content: ""; position: absolute; width: 90px; height: 90px; background: linear-gradient(135deg, rgba(31,111,224,.2), transparent 65%); }
+.login-card::before { top: 0; left: 0; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.login-card::after { bottom: 0; right: 0; transform: rotate(180deg); clip-path: polygon(0 0, 100% 0, 0 100%); }
+.avatar { text-align: center; color: var(--blue); }
+.login-card h1 { font-size: 50px; text-align: center; margin: 4px 0 0; max-width: none; }
+.dept { text-align: center; color: var(--muted); margin: 6px 0 0; font-size: 17px; }
+.login-card label { display: block; font-weight: 700; font-size: 18px; margin-top: 22px; }
+.input { display: flex; margin-top: 8px; border: 2px solid #d3e2f7; border-radius: 10px; overflow: hidden; }
+.input:focus-within { border-color: var(--blue); }
+.input span { width: 52px; display: grid; place-items: center; background: #eaf2fd; color: var(--navy); }
+.input input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 14px; font-size: 17px; }
+.login-card .check { display: flex; align-items: center; gap: 10px; margin-top: 18px; font-weight: 400; font-size: 17px; }
+.check input { width: 22px; height: 22px; }
+.forgot { display: inline-block; margin-top: 14px; color: var(--blue); font-size: 17px; }
+.go { width: 100%; margin-top: 26px; padding: 15px; border: 0; border-radius: 30px; background: #0f6fe6; color: #fff; font-size: 19px; font-weight: 700; letter-spacing: .03em; cursor: pointer; }
+.go:hover { background: #0a55b8; }
+.login-card .back { display: flex; align-items: center; gap: 14px; margin: 22px 0 0; padding: 0; border: 0; background: none; color: var(--blue); font-size: 18px; font-weight: 600; }
+.back::before, .back::after { content: ""; flex: 1; height: 1px; background: #d9e5f6; }
+.back:hover { background: none; color: #0a55b8; }
+.error { color: #b00020; background: #fde8e8; border: 1px solid #b00020; border-radius: 8px; padding: 8px; text-align: center; margin: 16px 0 0; }
+.error:empty { display: none; }
+@media (max-width: 600px) { .login-card { padding: 24px 20px; } .login-card h1 { font-size: 40px; } }

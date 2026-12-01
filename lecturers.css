@@ -1,0 +1,18 @@
+/* Header and background come from dept.css; this file styles the lecturers card */
+.page { position: relative; z-index: 2; max-width: 1180px; margin: 0 auto; padding: 26px 20px 60px; }
+.bar nav .logout { background: #1672e8; color: #fff; border: 0; border-radius: 8px; padding: 9px 22px; margin-left: 28px; font-size: 15px; cursor: pointer; }
+.bar nav .logout:hover { background: #0f56b3; }
+.card-box { background: #fff; border-radius: 16px; padding: 28px 36px 36px; box-shadow: 0 12px 36px rgba(23,54,95,.12); }
+.card-box h2 { margin: 0 0 22px; font-size: 34px; color: var(--navy); }
+.table-wrapper { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 17px; }
+th, td { border: 1px solid #cdd9ea; padding: 12px 14px; text-align: left; }
+th { background: #e6eefa; font-weight: 700; padding: 15px 14px; }
+th:first-child, td:first-child, th:last-child, td:last-child { text-align: center; }
+tbody tr:hover { background: #f5f9ff; }
+.eval { display: inline-block; background: #0f6fe6; color: #fff; padding: 9px 22px; border-radius: 7px; text-decoration: none; font-size: 16px; box-shadow: 0 3px 8px rgba(15,111,230,.35); }
+.eval:hover { background: #0a55b8; }
+@media (max-width: 700px) {
+  .card-box { padding: 18px 14px 24px; } .card-box h2 { font-size: 25px; }
+  table { font-size: 15px; } th, td { padding: 8px; } .eval { padding: 8px 14px; }
+}

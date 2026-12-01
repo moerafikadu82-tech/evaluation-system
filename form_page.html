@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teacher Evaluation Form - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="form.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="home.html#colleges">Evaluation</a><a href="#">Help</a><button class="logout" onclick="logout()">Logout</button></nav>
+</div></header>
+
+<main class="stage">
+  <div class="shape"></div>
+  <div class="page"><form class="form-card" id="f">
+    <div class="head"><h1>Teacher Evaluation Form</h1><a class="back" href="lecturers.html">&larr; Back to lecturers</a></div>
+    <div class="fields">
+      <div><label>Department</label><input id="dept" readonly></div>
+      <div><label>Lecturer's Name</label><input id="teacher" readonly></div>
+      <div><label>Course Title</label><input id="course" readonly></div>
+      <div><label for="year">Academic Year</label><select id="year" required><option value="">Select</option><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option><option>Year 6</option><option>Year 7</option></select></div>
+      <div><label for="sem">Semester</label><select id="sem" required><option value="">Select</option><option>I</option><option>II</option></select></div>
+      <div><label for="date">Date</label><input type="date" id="date" required></div>
+    </div>
+    <p class="key"><b>Rating key:</b> 5 = excellent &nbsp; 4 = very good &nbsp; 3 = satisfactory &nbsp; 2 = fair &nbsp; 1 = unsatisfactory</p>
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Evaluation items</th><th class="r">5</th><th class="r">4</th><th class="r">3</th><th class="r">2</th><th class="r">1</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <label class="comment" for="comment">Comment</label>
+    <textarea id="comment" rows="3" placeholder="Write your comment here."></textarea>
+    <div class="btns"><button class="submit" type="submit">SUBMIT</button><button class="reset" type="reset">RESET</button></div>
+  </form></div>
+</main>
+
+<script src="data.js"></script>
+<script>
+requireLogin();
+if (!q("teacher")) location.replace("lecturers.html");
+$("dept").value = sessionStorage.getItem("dept") || "";
+$("teacher").value = q("teacher") || "";
+$("course").value = q("course") || "";
+let n = 0, html = "";
+QUESTIONS.forEach(([cat, list]) => {
+  html += '<tr><th class="cat" colspan="6">' + cat + '</th></tr>';
+  list.forEach(text => {
+    n++;
+    html += '<tr><td>' + text + '</td>' + [5, 4, 3, 2, 1].map(v => '<td class="c"><input type="radio" name="q' + n + '" value="' + v + '"' + (v == 5 ? " required" : "") + '></td>').join("") + '</tr>';
+  });
+});
+$("rows").innerHTML = html;
+// DEMO ONLY: nothing is saved yet. Saving comes with the back end.
+$("f").onsubmit = e => {
+  e.preventDefault();
+  alert("Thank you! Your evaluation was submitted.");
+  location.href = "lecturers.html";
+};
+</script>
+</body>
+</html>

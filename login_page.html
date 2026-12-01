@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="login.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="home.html#colleges">Evaluation</a><a href="#">Help</a></nav>
+</div></header>
+
+<main class="stage center">
+  <div class="shape"></div>
+  <form class="login-card" id="f">
+    <div class="avatar"><svg width="66" height="66" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="10" r="3.2" fill="currentColor"/><path d="M5.8 19a7 7 0 0 1 12.4 0"/></svg></div>
+    <h1>Login</h1>
+    <p class="dept" id="dept"></p>
+    <p class="error" id="err"></p>
+    <label for="username">Student/Staff ID</label>
+    <div class="input"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><input type="text" id="username" placeholder="Enter your ID" autocomplete="username" required></div>
+    <label for="pw">Password</label>
+    <div class="input"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input type="password" id="pw" placeholder="Enter your password" autocomplete="current-password" required></div>
+    <label class="check"><input type="checkbox" id="show"> Show password</label>
+    <a class="forgot" href="#">Forgot Password?</a>
+    <button class="go" type="submit">LOGIN &rarr;</button>
+    <a class="back" id="back" href="home.html">&larr; Back</a>
+  </form>
+</main>
+
+<script src="data.js"></script>
+<script>
+const dept = q("dept");
+if (!Object.values(COLLEGES).flat().includes(dept)) location.replace("home.html");
+$("dept").textContent = dept;
+$("back").href = "departments.html?college=" + encodeURIComponent(q("college") || "");
+$("show").onchange = () => $("pw").type = $("show").checked ? "text" : "password";
+// DEMO ONLY: any ID and password is accepted. Real checking comes with the back end.
+$("f").onsubmit = e => {
+  e.preventDefault();
+  sessionStorage.setItem("dept", dept);
+  location.href = "lecturers.html";
+};
+</script>
+</body>
+</html>

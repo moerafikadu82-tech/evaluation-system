@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecturers - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="lecturers.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="home.html#colleges">Evaluation</a><a href="#">Help</a><button class="logout" onclick="logout()">Logout</button></nav>
+</div></header>
+
+<main class="stage">
+  <div class="shape"></div>
+  <div class="page">
+    <div class="card-box">
+      <h2 id="title"></h2>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>No.</th><th>Lecturer Name</th><th>Course</th><th>Action</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="data.js"></script>
+<script>
+requireLogin();
+const dept = sessionStorage.getItem("dept") || "";
+$("title").textContent = dept + " Lecturers";
+const list = LECTURERS[dept] || [];
+$("rows").innerHTML = list.length
+  ? list.map(([t, c], i) => '<tr><td>' + (i + 1) + '</td><td>' + t + '</td><td>' + c + '</td><td><a class="eval" href="form_page.html?' + new URLSearchParams({ teacher: t, course: c }) + '">Evaluate</a></td></tr>').join("")
+  : '<tr><td colspan="4" style="text-align:center">Lecturers for this department have not been added yet.</td></tr>';
+</script>
+</body>
+</html>
