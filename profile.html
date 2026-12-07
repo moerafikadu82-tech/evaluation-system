@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="lecturers.css">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="results.css">
+<style>
+.who { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.who .av { width: 64px; height: 64px; border-radius: 50%; background: #e3edfa; color: #17365f; display: grid; place-items: center; font: 700 26px Georgia, serif; }
+.who h2 { margin: 0; font-size: 28px; }
+.who p { margin: 2px 0 0; color: var(--muted); }
+.actions-row { margin-top: 22px; }
+.eval-link { display: inline-block; background: #0f6fe6; color: #fff; padding: 10px 20px; border-radius: 8px; text-decoration: none; }
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="lecturers.html">Evaluate colleagues</a><a href="my_account.html">My account</a><button class="logout" onclick="logout()">Logout</button></nav>
+</div></header>
+<main class="stage"><div class="shape"></div>
+  <div class="page"><div class="card-box">
+    <div class="who"><div class="av" id="av"></div><div><h2 id="name"></h2><p id="meta"></p></div></div>
+    <p class="msg" id="msg"></p>
+    <div class="summary" id="summary"></div>
+    <div id="panel"></div>
+    <div class="actions-row"><a class="eval-link" href="lecturers.html">Evaluate a colleague or yourself</a></div>
+  </div></div>
+</main>
+<script src="data.js"></script>
+<script>
+(function () {
+requireLogin();
+const role = sessionStorage.getItem("role"), dept = sessionStorage.getItem("dept") || "", me = sessionStorage.getItem("me") || "";
+if (role !== "lecturer") { document.querySelector(".card-box").innerHTML = '<h2>Access denied</h2><p class="sub">This profile is for lecturers.</p><a class="back" href="home.html">&larr; Back to home</a>'; return; }
+$("name").textContent = me || "Lecturer";
+$("av").textContent = (me.replace(/^(Mr|Mrs|Dr|Ms)\.?\s+/, "")[0] || "L");
+$("meta").textContent = "Lecturer, Department of " + dept;
+const P = x => x.toFixed(1) + "%";
+const box = (n, l) => '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>';
+const POOL = ["Explains difficult topics clearly.", "Returns marks and feedback late.", "Very helpful during consultation hours.", "Classes sometimes start late.", "Uses good real-life examples."];
+const TYPES = [["student", "Student"], ["head", "Head"], ["peer", "Peer"], ["self", "Self"]];
+// Results are released only after the administrator closes the evaluation period
+if (periodOpen() || !resultsReleased()) { $("msg").textContent = periodOpen() ? "Your results will appear here after the administrator closes the evaluation period." : "The evaluation period is closed. Your results will appear here when the quality office releases them."; return; }
+const all = RESULTS[dept] || [];
+const fin = r => finalPct(typeScores(dept, r[0], r[1]));
+const mine = all.map((r, i) => ({ r, i })).filter(x => x.r[0] === me);
+const okAll = all.filter(r => r[2] >= MIN_EVALS), okMine = mine.filter(x => x.r[2] >= MIN_EVALS);
+if (!mine.length) { $("msg").textContent = "No evaluation results for you yet."; return; }
+if (!okMine.length) { $("msg").textContent = "Not enough evaluations yet (minimum " + MIN_EVALS + " per course). Your results will appear when enough students have answered."; return; }
+const w = list => list.reduce((a, r) => a + fin(r) * r[2], 0) / list.reduce((a, r) => a + r[2], 0);
+const mineAvg = w(okMine.map(x => x.r)), deptAvg = w(okAll), diff = mineAvg - deptAvg;
+$("summary").innerHTML = box(P(mineAvg) + " (" + ratingPct(mineAvg)[0] + ")", "Your final score (out of 100%)") + box(P(deptAvg), "Department average") + box(okMine.reduce((a, x) => a + x.r[2], 0), "Student evaluations received");
+const rows = mine.map(({ r, i }) => {
+  const course = r[1], n = r[2];
+  if (n < MIN_EVALS) return '<tr><td>' + course + '</td><td>' + n + '</td><td colspan="6" class="low">Not enough evaluations (minimum ' + MIN_EVALS + ')</td></tr>';
+  const sc = typeScores(dept, me, course), f = fin(r), prev = Math.min(100, Math.max(20, f + ((i % 5) - 2) * 3)), ch = f - prev;
+  return '<tr><td>' + course + '</td><td>' + n + '</td>' + TYPES.map(([k]) => '<td>' + P(pct(sc[k])) + '</td>').join("") + '<td><b>' + P(f) + '</b></td><td>' + (ch > 0.05 ? "&#9650; +" : ch < -0.05 ? "&#9660; " : "= ") + ch.toFixed(1) + ' points</td></tr>';
+}).join("");
+$("panel").innerHTML = '<p class="sub" style="margin:0 0 12px">You are ' + (diff >= 0 ? diff.toFixed(1) + " points above" : (-diff).toFixed(1) + " points below") + ' the department average. Final score = ' + weightsText() + '. The last column compares with the previous period (sample numbers).</p>' +
+  '<div class="table-wrapper"><table><thead><tr><th>Course</th><th>Evaluations</th>' + TYPES.map(([k, nm]) => '<th>' + nm + ' (' + WEIGHTS[k] + '%)</th>').join("") + '<th>Final score</th><th>Change</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+  '<h3>Student comments</h3><p class="sub" style="margin:0 0 8px">Anonymous. Sample comments for the prototype.</p><ul class="qs">' + okMine.map(x => '<li><span><b>' + x.r[1] + ':</b> ' + POOL[x.i % 5] + ' ' + POOL[(x.i + 2) % 5] + '</span></li>').join("") + '</ul>';
+})();
+</script>
+</body>
+</html>

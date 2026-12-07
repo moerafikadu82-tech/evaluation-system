@@ -10,7 +10,7 @@
 <body>
 <header class="bar"><div class="wrap">
   <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
-  <nav><a href="home.html">Home</a><a href="home.html#colleges">Evaluation</a><a href="#">Help</a><button class="logout" onclick="logout()">Logout</button></nav>
+  <nav><a href="home.html">Home</a><a href="home.html#colleges">Evaluation</a><a href="results.html" id="resultsLink" hidden>Results</a><a href="profile.html" id="profLink" hidden>My profile</a><a href="head.html" id="headLink" hidden>Head tools</a><a href="my_account.html">My account</a><a href="#">Help</a><button class="logout" onclick="logout()">Logout</button></nav>
 </div></header>
 
 <main class="stage">
@@ -18,9 +18,14 @@
   <div class="page">
     <div class="card-box">
       <h2 id="title"></h2>
+      <p class="sub" id="who"></p>
+      <p class="pbanner ok" id="flash" role="status" hidden></p>
+      <p class="pbanner" id="period"></p>
+      <div class="modes" id="modes"></div>
+      <div class="progress" id="progress"></div>
       <div class="table-wrapper">
         <table>
-          <thead><tr><th>No.</th><th>Lecturer Name</th><th>Course</th><th>Action</th></tr></thead>
+          <thead id="thead"></thead>
           <tbody id="rows"></tbody>
         </table>
       </div>
@@ -32,11 +37,54 @@
 <script>
 requireLogin();
 const dept = sessionStorage.getItem("dept") || "";
+const role = sessionStorage.getItem("role") || "student";
+const me = sessionStorage.getItem("me") || "";
+const uid = sessionStorage.getItem("uid") || "";
+if (role === "quality" || role === "dean") location.replace("quality.html");
+if (role === "admin") location.replace("admin.html");
+$("resultsLink").hidden = role !== "head";
+$("headLink").hidden = role !== "head";
+$("profLink").hidden = role !== "lecturer";
+// A student only sees the courses of their own year and semester (set by the administrator)
+const ys = role === "student" ? studentYS(uid) : null;
+const list = role === "student" ? coursesForStudent(dept, ys) : (LECTURERS[dept] || []);
+const ysText = ys ? (ys.year && ys.sem ? "Year " + ys.year + ", Semester " + ys.sem : "year and semester not set") : "";
+// [type, tab label, button label] for each thing a role can do
+const MODES = {
+  student: [["student", "Evaluate", "Evaluate"]],
+  lecturer: [["peer", "Evaluate a colleague", "Evaluate"], ["self", "Self-evaluation", "Self-evaluate"]],
+  head: [["head", "Evaluate lecturers", "Evaluate"], ["self", "Self-evaluation", "Self-evaluate"]]
+};
+const modes = MODES[role] || MODES.student;
+let mode = modes.find(x => x[0] === q("type")) || modes[0];
+if (q("done")) { $("flash").textContent = "Thank you! Your evaluation was submitted. It cannot be changed."; $("flash").hidden = false; }
 $("title").textContent = dept + " Lecturers";
-const list = LECTURERS[dept] || [];
-$("rows").innerHTML = list.length
-  ? list.map(([t, c], i) => '<tr><td>' + (i + 1) + '</td><td>' + t + '</td><td>' + c + '</td><td><a class="eval" href="form_page.html?' + new URLSearchParams({ teacher: t, course: c }) + '">Evaluate</a></td></tr>').join("")
-  : '<tr><td colspan="4" style="text-align:center">Lecturers for this department have not been added yet.</td></tr>';
+$("who").textContent = role === "student" ? "Logged in as a student: " + ysText : "Logged in as " + me + " (" + (role === "head" ? "department head" : "lecturer") + ")";
+$("modes").onclick = ev => { const m = modes.find(x => x[0] === ev.target.dataset.t); if (m) { mode = m; draw(); } };
+function draw() {
+  const open = periodOpen(), cols = role === "student" ? 4 : 5;
+  $("period").textContent = periodNote();
+  $("period").className = "pbanner" + (open ? "" : " closed");
+  $("thead").innerHTML = '<tr><th>No.</th><th>Lecturer Name</th><th>Course</th>' + (role === "student" ? "" : '<th>Year and semester</th>') + '<th>Action</th></tr>';
+  $("modes").innerHTML = modes.length > 1 ? modes.map(m => '<button class="mode' + (m === mode ? ' on' : '') + '" data-t="' + m[0] + '">' + m[1] + '</button>').join("") : "";
+  const rows = list.filter(([t]) => mode[0] === "self" ? t === me : role === "student" || t !== me);
+  const isDone = ([t, c]) => hasDone(uid, mode[0], t, c);
+  const n = rows.filter(isDone).length;
+  $("progress").innerHTML = rows.length ? n + " of " + rows.length + " evaluated" + '<div class="track"><i style="width:' + Math.round(n / rows.length * 100) + '%"></i></div>' : "";
+  const empty = role === "student" && !(ys.year && ys.sem) ? "Your year and semester have not been set yet. Please ask the administrator."
+    : role === "student" ? "No courses have been set for " + ysText + " yet."
+    : "Nothing to show for this department yet.";
+  $("rows").innerHTML = rows.length
+    ? rows.map((r, i) => {
+        const [t, c] = r;
+        const action = isDone(r) ? '<span class="done">&#10003; Evaluated</span>'
+          : open ? '<a class="eval" href="form_page.html?' + new URLSearchParams({ teacher: t, course: c, type: mode[0], year: yearNum(r[2]), sem: r[3] || "" }) + '">' + mode[2] + '</a>'
+          : '<span class="eval off" aria-disabled="true" title="The evaluation period is closed">Closed</span>';
+        return '<tr' + (isDone(r) ? ' class="is-done"' : '') + '><td>' + (i + 1) + '</td><td>' + escHtml(t) + '</td><td>' + escHtml(c) + '</td>' + (role === "student" ? "" : '<td>' + ysLabel(r[2], r[3]) + '</td>') + '<td>' + action + '</td></tr>';
+      }).join("")
+    : '<tr><td colspan="' + cols + '" style="text-align:center">' + empty + '</td></tr>';
+}
+draw();
 </script>
 </body>
 </html>

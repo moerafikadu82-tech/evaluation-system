@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>System Administration - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="lecturers.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="#">Help</a><button class="logout" onclick="logout()">Logout</button></nav>
+</div></header>
+<main class="stage">
+  <div class="shape"></div>
+  <div class="page"><div class="card-box">
+    <h2>System administration</h2>
+    <p class="sub">Manage accounts, university data, questions, and the evaluation period. Demo: changes are saved in this browser only. The admin does not see individual evaluation answers.</p>
+    <div class="modes" id="tabs"></div>
+    <div id="panel"></div>
+  </div></div>
+</main>
+<div class="modal" id="modal" hidden>
+  <form class="modal-box" id="mform">
+    <h3 id="mtitle"></h3>
+    <div id="mfields"></div>
+    <p class="mmsg" id="mmsg"></p>
+    <div class="mbtns"><button class="btn" type="submit" id="msave">Save</button><button class="btn gray" type="button" id="mcancel">Cancel</button></div>
+  </form>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+requireLogin();
+if (sessionStorage.getItem("role") !== "admin") {
+  document.querySelector(".card-box").innerHTML = '<h2>Access denied</h2><p class="sub">Only the system administrator can open this page.</p><a class="back" href="home.html">&larr; Back to home</a>';
+  return;
+}
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const temp = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => "abcdefghjkmnpqrstuvwxyz23456789"[b % 31]).join("");
+const opt = (list, f) => list.map(f).join("");
+const depts = () => Object.values(COLLEGES).flat();
+const ROLES = { student: "Student", lecturer: "Lecturer", head: "Department head", quality: "Quality office", dean: "Dean (one college)", admin: "System administrator" };
+const TYPES = { student: "Student", peer: "Peer", head: "Head", self: "Self", dean: "Dean (of a head)" };
+const collegeSel = () => '<select name="college"><option value="">- select -</option>' + Object.keys(COLLEGES).map(c => "<option>" + esc(c) + "</option>").join("") + "</select>";
+const KEYS = ["users", "assign", "colleges", "questions", "rolecats", "students", "heads", "audit", "notices", "periodCfg", "period", "periodFrom", "periodTo", "periodHistory", "followups", "evalDone", "released", "history", "alertBelow"];
+const TABS = [["users", "Users and roles"], ["assign", "Lecturers and courses"], ["colleges", "Colleges and departments"], ["students", "Students"], ["heads", "Department heads"], ["questions", "Questions"], ["period", "Evaluation period"], ["monitor", "Monitoring and notices"], ["audit", "Audit log"], ["backup", "Backup"], ["account", "My account"]];
+const users = getUsers();   // saved with save("users", users) after every change
+const heads = load("heads", {}), students = load("students", []), audit = load("audit", []), notices = load("notices", []), hist = load("periodHistory", []);
+let tab = "users", msg = "", q = "", showTmp = false;   // showTmp = whether the list of temporary passwords is open
+const log = a => { audit.unshift({ t: new Date().toLocaleString("en-GB"), a }); audit.length = Math.min(audit.length, 200); save("audit", audit); };
+const tbl = (h, rows) => '<div class="table-wrapper"><table><thead><tr>' + h.map(x => '<th>' + x + '</th>').join("") + '</tr></thead><tbody>' + rows + '</tbody></table></div>';
+const tr = c => '<tr>' + c.map(x => '<td>' + x + '</td>').join("") + '</tr>';
+const ix = i => 'data-i="' + i + '"';
+const bt = (a, label, extra, cls) => '<button class="btn small ' + (cls || "") + '" data-a="' + a + '" ' + (extra || "") + '>' + label + '</button>';
+const field = (label, input) => '<div><label>' + label + '</label>' + input + '</div>';
+// Year and semester choices (used for courses and for students)
+const yearSel = req => '<select name="year"' + (req ? " required" : "") + '><option value="">- select -</option>' + [1, 2, 3, 4, 5, 6, 7].map(y => '<option value="' + y + '">Year ' + y + '</option>').join("") + '</select>';
+const semSel = req => '<select name="sem"' + (req ? " required" : "") + '><option value="">- select -</option><option value="I">Semester I</option><option value="II">Semester II</option></select>';
+const ysCell = (y, s) => yearNum(y) && SEMS.includes(s) ? "Year " + yearNum(y) + ", Semester " + s : "<i>Not set</i>";
+const YEAR_OPTS = [["", "- not set -"], ...[1, 2, 3, 4, 5, 6, 7].map(y => [String(y), "Year " + y])], SEM_OPTS = [["", "- not set -"], ["I", "Semester I"], ["II", "Semester II"]];
+// Create accounts for many people at once. Each gets a temporary password; students are also added to the student list.
+function addPeople(role, dept, rows, year, sem) {
+  let ok = 0, bad = 0;
+  rows.forEach(([id, name, d, y, s]) => {   // optional columns on a line: department, year, semester
+    const dp = role === "dean" ? dept : d && depts().includes(d) ? d : dept;   // a dean belongs to a college, not a department
+    const yr = yearNum(y) || yearNum(year), sm = SEMS.includes((s || "").toUpperCase()) ? s.toUpperCase() : sem;
+    if (!id || !name || users.some(u => u.id === id) || (role === "dean" && !COLLEGES[dp])) { bad++; return; }
+    if (role === "student" && (!yr || !SEMS.includes(sm))) { bad++; return; }   // a student needs a year and a semester
+    const tp = temp();
+    users.push(role === "student" ? { id, name, role, dept: dp, year: yr, sem: sm, on: true, tmp: tp } : { id, name, role, dept: dp, on: true, tmp: tp });
+    if (role === "student") students.push({ id, name, dept: dp, year: yr, sem: sm });
+    if (role === "head") { heads[dp] = name; log("Head of " + dp + ": " + name); }   // giving the head role also registers the head, so login works
+    ok++;
+  });
+  save("users", users); save("students", students); save("heads", heads); showTmp = true;
+  log("Created " + ok + " " + ROLES[role].toLowerCase() + " account(s) with temporary passwords");
+  return [ok, bad];
+}
+// One person per line: ID, name. Commas, tabs (pasted from Excel) and semicolons all work.
+const parse = text => text.split(/\r?\n/).map(l => l.split(/[,\t;]/).map(x => x.trim().replace(/^"|"$/g, ""))).filter(r => r[0] && !/^(student )?id$/i.test(r[0]));
+// Everyone who still has a temporary password (they have not yet set their own). The list can be hidden and shown again.
+const pending = () => users.filter(u => u.tmp);
+const issuedBox = () => {
+  const p = pending(), toggle = bt("tmptoggle", showTmp ? "Hide the list" : "Show the temporary passwords (" + p.length + " waiting)", "", "gray");
+  if (!showTmp) return '<div style="margin:0 0 14px">' + toggle + '</div>';
+  return '<div class="msg" style="display:block"><b>Temporary passwords</b><p class="sub" style="margin:4px 0 8px">Only people who have not yet set their own password are listed. Each person sets one on the "Forgot Password?" page, and then leaves this list.</p><div style="margin:0 0 10px">' + (p.length ? bt("dlissued", "Download list (CSV)") : "") + toggle + '</div>' +
+    (p.length ? tbl(["ID", "Name", "Role", "Department", "Temporary password"], p.map(u => tr([esc(u.id), esc(u.name), ROLES[u.role], esc(u.dept), "<b>" + esc(u.tmp) + "</b>"])).join("")) : '<p class="sub">No one is waiting for a temporary password.</p>') + '</div>';
+};
+const importForm = (fid, withRole) => '<form class="form-row" id="' + fid + '" style="display:block"><label style="font-size:15px">Add many at once: one per line, <b>ID, Full name</b>. Paste the list or choose a CSV or text file (from Excel, use Save as CSV). For students, the year and semester chosen below apply to every line. A line can have its own by adding <b>Department, Year, Semester</b> as columns 3, 4 and 5.</label><div class="form-row" style="padding:0;background:none;margin:8px 0">' +
+  (withRole ? field("Role", '<select name="role">' + opt(Object.entries(ROLES), ([k, v]) => '<option value="' + k + '">' + v + '</option>') + '</select>') : "") +
+  field("Department", '<select name="dept">' + (withRole ? "<option>-</option>" : "") + opt(depts(), d => '<option>' + esc(d) + '</option>') + '</select>') + (withRole ? field("College (deans only)", collegeSel()) : "") +
+  field(withRole ? "Year (students only)" : "Year of the students", yearSel(!withRole)) + field(withRole ? "Semester (students only)" : "Semester of the students", semSel(!withRole)) +
+  '</div><textarea name="csv" rows="5" required placeholder="UGR/0002/16, Student Name" style="width:100%;padding:9px;border:1px solid #a9bbd6;border-radius:8px"></textarea><div style="margin-top:8px"><input type="file" accept=".csv,.txt,.tsv" data-fill="1"></div><div style="margin-top:10px"><button class="btn">Import and create temporary passwords</button></div></form>';
+const usersTable = () => tbl(["ID", "Name", "Role", "Department", "Year and semester", "Status", "Actions"], users.map((u, i) => ({ u, i })).filter(({ u }) => (u.id + u.name + u.role + u.dept).toLowerCase().includes(q.toLowerCase())).map(({ u, i }) => tr([esc(u.id), esc(u.name), ROLES[u.role], esc(u.dept), u.role === "student" ? ysCell(u.year, u.sem) : "-", u.on ? "Active" : "Disabled", bt("editu", "Edit", ix(i)) + bt("reset", "Reset password", ix(i)) + bt("toggle", u.on ? "Disable" : "Enable", ix(i), "gray") + bt("delu", "Delete", ix(i), "red")])).join(""));
+
+const PANELS = {
+  users: () => issuedBox() + '<form class="form-row" id="addUser">' + field("ID", '<input name="id" required>') + field("Full name", '<input name="name" required>') + field("Role", '<select name="role">' + opt(Object.entries(ROLES), ([k, v]) => '<option value="' + k + '">' + v + '</option>') + '</select>') + field("Department", '<select name="dept"><option>-</option>' + opt(depts(), d => '<option>' + esc(d) + '</option>') + '</select>') + field("College (deans only)", collegeSel()) + field("Year (students only)", yearSel(false)) + field("Semester (students only)", semSel(false)) + '<button class="btn">Add user</button></form>' + importForm("importUsers", true) +
+    '<p class="sub" style="margin:-6px 0 12px">Only people added here can log in, and the role chosen here decides what they can open. For a lecturer or head, the full name must match the name in the lecturers list.</p><div class="form-row"><div><label>Search users</label><input id="uq" value="' + esc(q) + '" placeholder="ID, name, role or department"></div></div><div id="utable">' + usersTable() + '</div>',
+  assign: () => {
+    const rows = [];
+    for (const d in LECTURERS) LECTURERS[d].forEach((r, i) => rows.push([d, i, r[0], r[1], r[2], r[3]]));
+    const unset = rows.filter(r => !yearNum(r[4]) || !SEMS.includes(r[5])).length;
+    return '<p class="sub" style="margin:0 0 10px">The year and semester decide which students see a course: a student sees only the courses of their own year and semester.' + (unset ? ' <b>' + unset + ' course(s) have no year or semester yet, so no student can see them.</b>' : "") + '</p><form class="form-row" id="addAssign">' + field("Department", '<select name="dept">' + opt(depts(), d => '<option>' + esc(d) + '</option>') + '</select>') + field("Lecturer", '<input name="lecturer" placeholder="e.g. Mr. Name A." required>') + field("Course", '<input name="course" required>') + field("Year", yearSel(true)) + field("Semester", semSel(true)) + '<button class="btn">Add</button></form>' + '<form class="form-row" id="importAssign" style="display:block"><label style="font-size:15px">Add many at once: one per line, <b>Lecturer, Course, Year, Semester, Department</b>. Paste the list or choose a CSV or text file (from Excel, use Save as CSV). Year, semester and department can be left out of a line if you choose them below.</label><div class="form-row" style="padding:0;background:none;margin:8px 0">' + field("Department (for lines without one)", '<select name="dept">' + opt(depts(), d => '<option>' + esc(d) + '</option>') + '</select>') + field("Year (for lines without one)", yearSel(false)) + field("Semester (for lines without one)", semSel(false)) + '</div><textarea name="csv" rows="5" required placeholder="Mr. Name A., Data Structures, 2, I" style="width:100%;padding:9px;border:1px solid #a9bbd6;border-radius:8px"></textarea><div style="margin-top:8px"><input type="file" accept=".csv,.txt,.tsv" data-fill="1"></div><div style="margin-top:10px"><button class="btn">Import lecturers and courses</button></div></form>' + 
+      tbl(["No.", "Department", "Lecturer", "Course", "Year", "Semester", "Actions"], rows.map((r, n) => tr([n + 1, esc(r[0]), esc(r[2]), esc(r[3]), yearNum(r[4]) ? "Year " + yearNum(r[4]) : "<i>Not set</i>", SEMS.includes(r[5]) ? "Semester " + r[5] : "<i>Not set</i>", bt("edita", "Edit", 'data-d="' + esc(r[0]) + '" ' + ix(r[1])) + bt("del", "Delete", 'data-d="' + esc(r[0]) + '" ' + ix(r[1]), "red")])).join(""));
+  },
+  colleges: () => '<form class="form-row" id="addCollege">' + field("New college", '<input name="name" required>') + '<button class="btn">Add college</button></form>' +
+    '<form class="form-row" id="addDept">' + field("College", '<select name="college">' + opt(Object.keys(COLLEGES), c => '<option>' + esc(c) + '</option>') + '</select>') + field("New department", '<input name="name" required>') + '<button class="btn">Add department</button></form>' +
+    Object.entries(COLLEGES).map(([c, ds]) => '<h3>' + esc(c) + '</h3><ul class="qs">' + ds.map((d, j) => '<li><span>' + esc(d) + '</span><span>' + bt("rend", "Rename", 'data-c="' + esc(c) + '" ' + ix(j)) + bt("deld", "Remove", 'data-c="' + esc(c) + '" ' + ix(j), "red") + '</span></li>').join("") + '</ul>').join(""),
+  students: () => issuedBox() + '<form class="form-row" id="addStudent">' + field("Student ID", '<input name="id" required>') + field("Full name", '<input name="name" required>') + field("Department", '<select name="dept">' + opt(depts(), d => '<option>' + esc(d) + '</option>') + '</select>') + field("Year", yearSel(true)) + field("Semester", semSel(true)) + '<button class="btn">Add student</button></form>' + importForm("importStu", false) +
+    '<p class="sub">' + students.length + ' students in the list. The head\'s participation page counts the students of each course\'s year and semester as enrolled. ' + bt("clearstu", "Remove all from the list", "", "red") + '</p>' +
+    (students.length ? tbl(["ID", "Name", "Department", "Year and semester"], students.slice(0, 30).map(s => tr([esc(s.id), esc(s.name), esc(s.dept), ysCell(s.year, s.sem)])).join("")) + (students.length > 30 ? '<p class="sub">Showing the first 30.</p>' : "") : ""),
+  heads: () => '<p class="sub" style="margin:0 0 10px">Only the person chosen here can log in as head of a department.</p>' + tbl(["Department", "Head of department"], depts().map(d => tr([esc(d), '<select data-head="' + esc(d) + '"><option value="">- none -</option>' + opt([...new Set((LECTURERS[d] || []).map(l => l[0]))], n => '<option' + (heads[d] === n ? " selected" : "") + '>' + esc(n) + '</option>') + '</select>'])).join("")),
+  questions: () => QUESTIONS.map(([cat, list], ci) => '<h3>' + esc(cat) + '</h3><p class="sub" style="margin:0 0 6px">Answered by: ' + Object.keys(TYPES).map(t => '<label style="margin-right:12px;font-weight:400"><input type="checkbox" data-rc="' + t + '" data-c="' + ci + '"' + (ROLE_CATEGORIES[t].includes(ci + 1) ? " checked" : "") + '> ' + TYPES[t] + '</label>').join("") + '</p><ul class="qs">' + list.map((t, qi) => '<li><span>' + esc(t) + '</span><span>' + bt("editq", "Edit", 'data-c="' + ci + '" ' + ix(qi)) + bt("delq", "Delete", 'data-c="' + ci + '" ' + ix(qi), "red") + '</span></li>').join("") + '</ul><form class="form-row addq" data-c="' + ci + '"><div><input name="t" placeholder="New question" required></div><button class="btn small">Add question</button></form>').join("") +
+    '<h3>Add a category</h3><form class="form-row" id="addCat">' + field("Category name", '<input name="name" required>') + '<div>' + Object.keys(TYPES).map(t => '<label style="display:inline-block;margin-right:12px;font-weight:400"><input type="checkbox" name="types" value="' + t + '" checked> ' + TYPES[t] + '</label>').join("") + '</div><button class="btn small">Add category</button></form>',
+  period: () => { const c = periodCfg(); return '<p class="state">The evaluation period is ' + (periodOpen() ? "open" : "closed") + '.</p><p class="sub" style="margin:0 0 12px">Period: ' + esc(periodText()) + '</p>' +
+    '<form class="form-row" id="schedule">' + field("Label (e.g. Semester I, 2026)", '<input name="label" value="' + esc(c.label || "") + '" required>') + field("Start date", '<input type="date" name="start" value="' + (c.start || "") + '" required>') + field("End date", '<input type="date" name="end" value="' + (c.end || "") + '" required>') + '<button class="btn">Save schedule</button></form>' +
+    '<p class="sub" style="margin:0 0 10px">With a schedule, the period opens and closes by itself on those dates. Opening or closing it by hand removes the dates. When closed, nobody can submit an evaluation.</p>' + bt("period", (periodOpen() ? "Close" : "Open") + " the evaluation period now") +
+    '<h3>Past periods</h3>' + (hist.length ? tbl(["Period", "Dates"], hist.map(h => tr([esc(h.label), esc(h.text)])).join("")) : '<p class="sub">None yet.</p>'); },
+  monitor: () => tbl(["Department", "Lecturers", "Students imported", "Evaluations received", "Courses below minimum"], depts().map(d => { const r = RESULTS[d] || []; return tr([esc(d), new Set((LECTURERS[d] || []).map(l => l[0])).size, students.filter(s => s.dept === d).length, r.reduce((a, x) => a + x[2], 0), r.filter(x => x[2] < MIN_EVALS).length]); }).join("")) +
+    '<h3>Announcements on the home page</h3><form class="form-row" id="addNotice">' + field("Type", '<select name="type"><option>Notice</option><option>Reminder</option></select>') + field("Title", '<input name="title" required>') + field("Text", '<input name="text" required>') + '<button class="btn">Add</button></form><ul class="qs">' + notices.map((n, i) => '<li><span><b>' + esc(n.type) + ':</b> ' + esc(n.title) + '</span>' + bt("deln", "Delete", ix(i), "red") + '</li>').join("") + '</ul><p class="sub">With no announcements added, the home page shows its two default ones.</p>',
+  audit: () => audit.length ? tbl(["Time", "Action"], audit.map(a => tr([esc(a.t), esc(a.a)])).join("")) : '<p class="sub">Nothing recorded yet.</p>',
+  account: () => {
+    const me = users.find(x => x.id === sessionStorage.getItem("uid"));
+    if (!me) return '<p class="sub">Account not found.</p>';
+    return '<p class="sub" style="margin:0 0 12px">Change your own login ID, name or password. Enter your current password to confirm. After changing your ID, log in with the new one.</p><form class="form-row" id="myacct">' +
+      field("Login ID", '<input name="newid" value="' + esc(me.id) + '" required>') + field("Full name", '<input name="name" value="' + esc(me.name) + '" required>') +
+      field("Current password (required)", '<input type="password" name="cur" required autocomplete="current-password">') +
+      field("New password (leave empty to keep)", '<input type="password" name="np" minlength="8" autocomplete="new-password">') + field("Repeat new password", '<input type="password" name="np2" autocomplete="new-password">') +
+      '<button class="btn">Save changes</button></form>';
+  },
+  backup: () => '<p class="sub" style="margin:0 0 12px">Download everything the admin has saved in this browser, or restore it from a backup file.</p>' + bt("export", "Download backup") + '<div class="form-row" style="margin-top:14px"><div><label>Restore from backup file</label><input type="file" id="restore" accept=".json"></div></div>'
+};
+// Edit window: opens when Edit is chosen. onOk gets the values and returns an error text, or nothing when saved.
+let onOk = null;
+function openEdit(title, fields, ok, note, btn) {
+  $("mtitle").textContent = title;
+  $("msave").textContent = btn || "Save";
+  $("mfields").innerHTML = (note ? '<p class="sub" style="margin:8px 0 0">' + note + '</p>' : "") + fields.map(x => '<label>' + x.label + '</label>' + (x.options
+    ? '<select name="' + x.name + '">' + x.options.map(([v, l]) => '<option value="' + esc(v) + '"' + (v === x.value ? " selected" : "") + '>' + esc(l) + '</option>').join("") + '</select>'
+    : '<input name="' + x.name + '" value="' + esc(x.value) + '" required>')).join("");
+  $("mmsg").textContent = ""; onOk = ok; $("modal").hidden = false;
+  const first = $("mfields").querySelector("input,select"); if (first && first.focus) first.focus();
+}
+const closeModal = () => { $("modal").hidden = true; onOk = null; };
+$("mform").onsubmit = e => {
+  e.preventDefault();
+  const err = onOk && onOk(Object.fromEntries(new FormData(e.target)));
+  if (err) { $("mmsg").textContent = err; return; }
+  closeModal(); draw();
+};
+$("mcancel").onclick = closeModal;
+$("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
+document.onkeydown = e => { if (e.key === "Escape" && !$("modal").hidden) closeModal(); };
+function draw() {
+  $("tabs").innerHTML = TABS.map(([k, l]) => '<button class="mode' + (k === tab ? ' on' : '') + '" data-tab="' + k + '">' + l + '</button>').join("");
+  $("panel").innerHTML = '<p class="msg">' + msg + '</p>' + PANELS[tab]();
+}
+$("tabs").onclick = e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; msg = ""; draw(); } };
+$("panel").oninput = e => { if (e.target.id === "uq") { q = e.target.value; $("utable").innerHTML = usersTable(); } };
+$("panel").onchange = e => {
+  const t = e.target;
+  if (t.dataset.rc) {
+    const n = +t.dataset.c + 1, arr = ROLE_CATEGORIES[t.dataset.rc];
+    ROLE_CATEGORIES[t.dataset.rc] = t.checked ? [...new Set([...arr, n])].sort((a, b) => a - b) : arr.filter(x => x !== n);
+    save("rolecats", ROLE_CATEGORIES); log((t.checked ? "Added " : "Removed ") + TYPES[t.dataset.rc] + " evaluators for category " + QUESTIONS[n - 1][0]);
+  } else if (t.dataset.head !== undefined) {
+    if (t.value) heads[t.dataset.head] = t.value; else delete heads[t.dataset.head];
+    save("heads", heads); log("Head of " + t.dataset.head + ": " + (t.value || "none"));
+  } else if (t.dataset.fill && t.files[0]) {
+    t.files[0].text().then(txt => { t.closest("form").querySelector("textarea").value = txt; });
+  } else if (t.id === "restore" && t.files[0]) {
+    t.files[0].text().then(txt => { const o = JSON.parse(txt); KEYS.forEach(k => { if (k in o) localStorage.setItem(k, o[k]); }); location.reload(); }).catch(() => { msg = "That file could not be read."; draw(); });
+  }
+};
+$("panel").onclick = e => {
+  const b = e.target.closest("button[data-a]");
+  if (!b) return;
+  const a = b.dataset.a, i = +b.dataset.i, d = b.dataset.d, c = b.dataset.c;
+  if (a === "reset") { users[i].tmp = temp(); delete users[i].pw; save("users", users); log("Reset password of " + users[i].id); msg = 'New temporary password for ' + esc(users[i].id) + ': <b>' + users[i].tmp + '</b>. It is also in the list of temporary passwords on the Users tab. The user sets a new one on the "Forgot Password?" page.'; }
+  if (a === "toggle" && users[i].id === sessionStorage.getItem("uid")) msg = "You cannot disable your own account.";
+  else if (a === "toggle") { users[i].on = !users[i].on; save("users", users); log((users[i].on ? "Enabled " : "Disabled ") + users[i].id); msg = ""; }
+  if (a === "delu") {
+    const u = users[i];
+    if (u.id === sessionStorage.getItem("uid")) msg = "You cannot delete your own account.";
+    else if (u.role === "admin" && users.filter(x => x.role === "admin").length < 2) msg = "You cannot delete the last administrator account.";
+    else {
+      openEdit("Delete " + esc(u.name) + " (" + esc(u.id) + ")?", [], () => {
+        users.splice(users.findIndex(x => x.id === u.id), 1); save("users", users);
+        const k = students.findIndex(x => x.id === u.id); if (k >= 0) { students.splice(k, 1); save("students", students); }
+        log("Deleted account " + u.id); msg = "Deleted " + esc(u.name) + ".";
+      }, "This removes the account for good, and the person can no longer log in. To block login but keep the account, use Disable instead.", "Delete");
+      return;
+    }
+  }
+  if (a === "editu") {
+    const u = users[i];
+    openEdit("Edit user " + u.id, [
+      { name: "uid", label: "Login ID", value: u.id },
+      { name: "name", label: "Full name", value: u.name },
+      { name: "role", label: "Role", value: u.role, options: Object.entries(ROLES) },
+      { name: "dept", label: "Department", value: u.dept, options: [["-", "-"], ...depts().map(x => [x, x])] },
+      { name: "college", label: "College (deans only)", value: COLLEGES[u.dept] ? u.dept : "", options: [["", "- select -"], ...Object.keys(COLLEGES).map(c => [c, c])] },
+      { name: "year", label: "Year (students only)", value: yearNum(u.year), options: YEAR_OPTS },
+      { name: "sem", label: "Semester (students only)", value: u.sem || "", options: SEM_OPTS }
+    ], v => {
+      const nid = v.uid.trim();
+      if (!nid || !v.name.trim()) return "Enter the ID and the name.";
+      if (v.role === "student" && (!v.year || !v.sem)) return "A student needs a year and a semester.";
+      if (v.role === "dean" && !COLLEGES[v.college]) return "Choose a college for the dean.";
+      if (u.id === sessionStorage.getItem("uid") && v.role !== "admin") return "You cannot remove your own administrator role.";
+      if (nid !== u.id && u.id === sessionStorage.getItem("uid")) return "Change your own ID in the My account tab.";
+      if (nid !== u.id && users.some(x => x.id === nid)) return "That ID is already used by another account.";
+      const old = u.id, oldName = u.name, oldDept = u.dept, oldRole = u.role;
+      Object.assign(u, { name: v.name.trim(), role: v.role, dept: v.role === "dean" ? v.college : v.dept });
+      // The registered head of a department follows the account: no longer a head (or moved) = unregistered; new head = registered
+      if (oldRole === "head" && heads[oldDept] === oldName && (v.role !== "head" || v.dept !== oldDept)) delete heads[oldDept];
+      if (v.role === "head" && depts().includes(v.dept)) { heads[v.dept] = v.name.trim(); log("Head of " + v.dept + ": " + v.name.trim()); }
+      save("heads", heads);
+      if (v.role === "student") {   // keep the account and the student list in step
+        Object.assign(u, { year: v.year, sem: v.sem });
+        let k = students.find(x => x.id === old); if (!k) { k = { id: old }; students.push(k); }
+        Object.assign(k, { name: u.name, dept: v.dept, year: v.year, sem: v.sem }); save("students", students);
+      } else { delete u.year; delete u.sem; const k = students.findIndex(x => x.id === old); if (k >= 0) { students.splice(k, 1); save("students", students); } }
+      msg = "Saved.";
+      if (nid !== old) {
+        u.id = nid; const k = students.find(x => x.id === old); if (k) { k.id = nid; save("students", students); }
+        if (u.pw) { delete u.pw; u.tmp = temp(); showTmp = true; msg += " The ID changed, so " + esc(u.name) + " needs a new temporary password. It is in the list of temporary passwords."; }   // the stored password is tied to the ID
+      }
+      save("users", users); log("Edited user " + old + (nid !== old ? " (new ID " + nid + ")" : ""));
+    });
+    return;
+  }
+  if (a === "edita") {
+    const L = LECTURERS[d][i];
+    openEdit("Edit lecturer and course", [
+      { name: "dept", label: "Department", value: d, options: depts().map(x => [x, x]) },
+      { name: "lecturer", label: "Lecturer", value: L[0] },
+      { name: "course", label: "Course", value: L[1] },
+      { name: "year", label: "Year", value: yearNum(L[2]), options: YEAR_OPTS },
+      { name: "sem", label: "Semester", value: L[3] || "", options: SEM_OPTS }
+    ], v => {
+      if (!v.lecturer.trim() || !v.course.trim()) return "Fill in the lecturer and the course.";
+      if (!v.year || !v.sem) return "Choose the year and the semester.";
+      LECTURERS[d].splice(i, 1);
+      (LECTURERS[v.dept] = LECTURERS[v.dept] || []).push([v.lecturer.trim(), v.course.trim(), v.year, v.sem]);
+      LECTURERS[v.dept].sort((x, y) => x[0].localeCompare(y[0]));
+      save("assign", LECTURERS); log("Edited a course assignment in " + v.dept); msg = "Saved.";
+    });
+    return;
+  }
+  if (a === "del") { LECTURERS[d].splice(i, 1); save("assign", LECTURERS); log("Removed a course assignment in " + d); msg = "Removed."; }
+  if (a === "rend") {
+    const old = COLLEGES[c][i];
+    openEdit("Rename department", [{ name: "name", label: "Department name", value: old }], v => {
+      const n = v.name.trim();
+      if (!n) return "Enter a name.";
+      if (n !== old && depts().includes(n)) return "That department already exists.";
+      if (n === old) return;
+      COLLEGES[c][i] = n; save("colleges", COLLEGES);
+      if (LECTURERS[old]) { LECTURERS[n] = LECTURERS[old]; delete LECTURERS[old]; save("assign", LECTURERS); }
+      if (heads[old]) { heads[n] = heads[old]; delete heads[old]; save("heads", heads); }
+      students.forEach(s => { if (s.dept === old) s.dept = n; }); save("students", students);
+      log("Renamed department " + old + " to " + n); msg = "Renamed.";
+    });
+    return;
+  }
+  if (a === "deld") {
+    const old = COLLEGES[c][i];
+    if ((LECTURERS[old] || []).length) msg = "Remove the lecturers of " + esc(old) + " first.";
+    else { COLLEGES[c].splice(i, 1); save("colleges", COLLEGES); log("Removed department " + old); msg = "Removed."; }
+  }
+  if (a === "dlissued") {
+    const l = document.createElement("a");
+    l.href = URL.createObjectURL(new Blob(["\ufeffID,Name,Role,Department,Temporary password\r\n" + pending().map(u => [u.id, u.name, ROLES[u.role], u.dept, u.tmp].map(v => '"' + String(v).replace(/"/g, '""') + '"').join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    l.download = "temporary-passwords.csv"; l.click(); URL.revokeObjectURL(l.href); return;
+  }
+  if (a === "tmptoggle") { showTmp = !showTmp; msg = ""; }
+  if (a === "clearstu") { students.length = 0; save("students", students); log("Removed all students"); msg = "Students removed."; }
+  if (a === "editq") {
+    openEdit("Edit question", [{ name: "t", label: "Question", value: QUESTIONS[c][1][i] }], v => {
+      if (!v.t.trim()) return "Enter the question.";
+      QUESTIONS[c][1][i] = v.t.trim(); save("questions", QUESTIONS); log("Edited a question"); msg = "Saved.";
+    });
+    return;
+  }
+  if (a === "delq") { QUESTIONS[c][1].splice(i, 1); save("questions", QUESTIONS); log("Deleted a question"); msg = "Question deleted."; }
+  if (a === "deln") { notices.splice(i, 1); save("notices", notices); log("Deleted an announcement"); msg = "Deleted."; }
+  if (a === "period") {
+    const cfg = periodCfg(), want = !periodOpen();
+    delete cfg.start; delete cfg.end; save("periodCfg", cfg); setPeriod(want);
+    if (!want) { hist.unshift({ label: cfg.label || "Manual period", text: periodText() }); save("periodHistory", hist); }
+    log("Evaluation period " + (want ? "opened" : "closed") + " by hand"); msg = "";
+  }
+  if (a === "export") {
+    const o = {}; KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) o[k] = v; });
+    const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([JSON.stringify(o)], { type: "application/json" }));
+    l.download = "evaluation-backup-" + new Date().toISOString().slice(0, 10) + ".json"; l.click(); URL.revokeObjectURL(l.href); log("Downloaded a backup"); return;
+  }
+  draw();
+};
+async function myAccount(v) {
+  const me = users.find(x => x.id === sessionStorage.getItem("uid")), nid = v.newid.trim();
+  if (!me || !me.pw || (await hashPw(me.id, v.cur)) !== me.pw) msg = "Your current password is not correct.";
+  else if (!nid || !v.name.trim()) msg = "Enter your ID and name.";
+  else if (nid !== me.id && users.some(x => x.id === nid)) msg = "That ID is already used by another account.";
+  else if (v.np && (v.np.length < 8 || v.np !== v.np2)) msg = "The new password must be at least 8 characters, typed the same twice.";
+  else {
+    const old = me.id;
+    me.id = nid; me.name = v.name.trim(); me.pw = await hashPw(nid, v.np || v.cur);   // the stored password is tied to the ID, so it is made again
+    save("users", users); sessionStorage.setItem("uid", nid);
+    log("Administrator " + old + " changed their account" + (nid !== old ? " (new ID " + nid + ")" : "") + (v.np ? " and password" : ""));
+    msg = "Saved." + (nid !== old ? " Your login ID is now " + esc(nid) + "." : "") + (v.np ? " Your password was changed." : "");
+  }
+  draw();
+}
+$("panel").onsubmit = e => {
+  e.preventDefault();
+  const f = e.target, v = Object.fromEntries(new FormData(f)), fid = f.getAttribute("id");   // not f.id: the Add user form has an input named "id", which hides it
+  if (fid === "myacct") { myAccount(v); return; }
+  if (fid === "addUser" || fid === "addStudent") {
+    const [ok] = addPeople(fid === "addStudent" ? "student" : v.role, v.role === "dean" ? v.college : v.dept, [[v.id.trim(), v.name.trim()]], v.year, v.sem);
+    msg = ok ? "Account created for " + esc(v.name) + ". The temporary password is listed below." : "The account was not created. The ID may already exist, or a student has no year and semester.";
+  } else if (fid === "addAssign") {
+    (LECTURERS[v.dept] = LECTURERS[v.dept] || []).push([v.lecturer.trim(), v.course.trim(), v.year, v.sem]);
+    LECTURERS[v.dept].sort((x, y) => x[0].localeCompare(y[0]));
+    save("assign", LECTURERS); log("Added " + v.lecturer.trim() + " to " + v.dept); msg = "Lecturer and course added.";
+  } else if (fid === "importAssign") {
+    const r = addCourseRows(parseCourseLines(v.csv), v.dept, v.year, v.sem);
+    if (r.added) { save("assign", LECTURERS); log("Imported " + r.added + " course(s) from a list"); }
+    msg = importMsg(r);
+  } else if (fid === "addCollege") {
+    if (COLLEGES[v.name.trim()]) msg = "That college already exists."; else { COLLEGES[v.name.trim()] = []; save("colleges", COLLEGES); log("Added college " + v.name.trim()); msg = "College added."; }
+  } else if (fid === "addDept") {
+    if (depts().includes(v.name.trim())) msg = "That department already exists."; else { COLLEGES[v.college].push(v.name.trim()); save("colleges", COLLEGES); log("Added department " + v.name.trim()); msg = "Department added."; }
+  } else if (fid === "importStu" || fid === "importUsers") {
+    const [ok, bad] = addPeople(fid === "importStu" ? "student" : v.role, v.role === "dean" ? v.college : v.dept, parse(v.csv), v.year, v.sem);
+    msg = ok + " account(s) created" + (bad ? ", " + bad + " line(s) skipped (missing ID or name, the ID already exists, or a student has no year and semester)" : "") + ". The temporary passwords are listed below.";
+  } else if (fid === "addCat") {
+    const types = [...f.querySelectorAll("input[name=types]:checked")].map(x => x.value);
+    QUESTIONS.push([v.name.trim(), []]);
+    types.forEach(t => ROLE_CATEGORIES[t].push(QUESTIONS.length));
+    save("questions", QUESTIONS); save("rolecats", ROLE_CATEGORIES); log("Added category " + v.name.trim()); msg = "Category added. Now add its questions.";
+  } else if (fid === "schedule") {
+    if (v.start > v.end) msg = "The end date must not be before the start date.";
+    else { save("periodCfg", { label: v.label.trim(), start: v.start, end: v.end }); hist.unshift({ label: v.label.trim(), text: periodText() }); save("periodHistory", hist); log("Scheduled evaluation period " + v.label.trim()); msg = "Schedule saved."; }
+  } else if (fid === "addNotice") {
+    notices.push({ type: v.type, title: v.title.trim(), text: v.text.trim() }); save("notices", notices); log("Added announcement " + v.title.trim()); msg = "Announcement added.";
+  } else { QUESTIONS[+f.dataset.c][1].push(v.t.trim()); save("questions", QUESTIONS); log("Added a question"); msg = "Question added."; }
+  draw();
+};
+draw();
+})();
+</script>
+</body>
+</html>

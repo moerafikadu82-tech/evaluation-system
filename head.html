@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Head Tools - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="lecturers.css">
+<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="results.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="lecturers.html">Lecturers</a><a href="results.html">Results</a><a href="my_account.html">My account</a><button class="logout" onclick="logout()">Logout</button></nav>
+</div></header>
+<main class="stage"><div class="shape"></div>
+  <div class="page"><div class="card-box">
+    <h2 id="title"></h2>
+    <p class="sub">Sample data for the prototype. Your own results are not shown here; they go to the dean or quality office.</p>
+    <div class="tools" id="ysBar"><p class="note">Show results for:</p><div class="actions"><select id="ysPick" aria-label="Year and semester"></select></div></div>
+    <div class="modes" id="tabs"></div>
+    <div id="panel"></div>
+  </div></div>
+</main>
+<script src="data.js"></script>
+<script>
+(function () {
+requireLogin();
+const role = sessionStorage.getItem("role"), dept = sessionStorage.getItem("dept") || "", me = sessionStorage.getItem("me") || "";
+if (role !== "head") { document.querySelector(".card-box").innerHTML = '<h2>Access denied</h2><p class="sub">Only the department head can open this page.</p><a class="back" href="home.html">&larr; Back to home</a>'; return; }
+$("title").textContent = dept + ": head tools";
+const avg = s => s.reduce((a, b) => a + b, 0) / s.length, f = x => x.toFixed(2), clamp = x => Math.min(5, Math.max(1, x)), p1 = x => x.toFixed(1) + "%";
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ATTENTION = 76;   // final scores below this percent need a follow-up note
+const POOL = ["Explains difficult topics clearly.", "Returns marks and feedback late.", "Very helpful during consultation hours.", "Classes sometimes start late.", "Uses good real-life examples."];
+const load = () => { try { return JSON.parse(localStorage.getItem("followups")) || {}; } catch (e) { return {}; } };
+let fu = load(), tab = "compare", msg = "";
+// Prototype sample numbers, replaced by the database later. The head's own row is left out.
+const studentList = (() => { try { return (JSON.parse(localStorage.getItem("students")) || []).filter(s => s.dept === dept); } catch (e) { return []; } })();   // imported by the admin
+const ysKey = (y, s) => y && s ? y + "|" + s : "";
+const ysName = k => k ? "Year " + k.split("|")[0] + ", Semester " + k.split("|")[1] : "Year and semester not set";
+const ysOrder = k => k ? +k.split("|")[0] * 10 + (k.split("|")[1] === "II" ? 2 : 1) : 999;
+let allRows = [], rows = [], pick = "all";
+const mkRows = () => (RESULTS[dept] || []).filter(r => r[0] !== me).map(([t, c, n, s], i) => {
+  const sc = typeScores(dept, t, c), a = sc.student, fin = finalPct(sc), cy = courseYS(dept, t, c), k = ysKey(cy.year, cy.sem);
+  const enr = k ? studentList.filter(x => ysKey(yearNum(x.year), x.sem) === k).length : 0;   // students of this course's year and semester
+  return { t, c, cd: esc(c) + ' <small>(' + (k ? "Year " + cy.year + ", Sem " + cy.sem : "year not set") + ')</small>', k, n, a, sc, fin, ok: n >= MIN_EVALS, key: t + "|" + c, enrolled: enr ? Math.max(enr, n) : n + 8 + (i * 5) % 14, prev: Math.min(100, Math.max(20, fin + ((i % 5) - 2) * 3)), cm: [POOL[i % 5], POOL[(i + 2) % 5]] };
+}).sort((x, y) => ysOrder(x.k) - ysOrder(y.k));
+const build = () => { allRows = mkRows(); rows = allRows.filter(r => pick === "all" || r.k === pick); };
+build();
+const tbl = (h, b) => '<div class="table-wrapper"><table><thead><tr>' + h.map(x => '<th>' + x + '</th>').join("") + '</tr></thead><tbody>' + b + '</tbody></table></div>';
+const tr = c => '<tr>' + c.map(x => '<td>' + x + '</td>').join("") + '</tr>';
+const chip = (cls, t) => '<span class="chip ' + cls + '">' + t + '</span>';
+const need = () => rows.filter(r => r.ok && r.fin < ATTENTION);
+const PANELS = {
+  // 1. Student, head, peer and self scores side by side, as percents, with the final score
+  compare: () => '<p class="sub" style="margin:0 0 12px">Each type of evaluator gives a score out of 5, shown here as a percent. Final score = ' + weightsText() + '. A gap of 10 points or more between the self and student scores is flagged.</p>' +
+    tbl(["Lecturer", "Course", "Student " + WEIGHTS.student + "%", "Head " + WEIGHTS.head + "%", "Peer " + WEIGHTS.peer + "%", "Self " + WEIGHTS.self + "%", "Final score", "Self minus student"], rows.map(r => {
+      if (!r.ok) return tr([r.t, r.cd, "-", "-", "-", "-", "-", '<span class="low">Not enough evaluations</span>']);
+      const g = pct(r.sc.self) - pct(r.sc.student);
+      return tr([r.t, r.cd, p1(pct(r.sc.student)), p1(pct(r.sc.head)), p1(pct(r.sc.peer)), p1(pct(r.sc.self)), '<b>' + p1(r.fin) + '</b>', (g >= 0 ? "+" : "") + g.toFixed(1) + " points" + (Math.abs(g) >= 10 ? " " + chip("sa", "Review") : "")]);
+    }).join("")),
+  // 2. How many students answered out of how many are enrolled
+  response: () => '<p class="sub" style="margin:0 0 12px">A low response rate means the results may not represent the class.</p>' +
+    tbl(["Lecturer", "Course", "Evaluated", "Enrolled", "Response", "Status"], rows.map(r => {
+      const p = Math.round(r.n / r.enrolled * 100);
+      return tr([r.t, r.cd, r.n, r.enrolled, p + "%", p >= 70 ? chip("vg", "Good") : p >= 50 ? chip("sa", "Fair") : chip("un", "Low")]);
+    }).join("")),
+  // 3. Anonymous comments, shown only after the admin closes the period
+  comments: () => periodOpen() ? '<p class="msg" style="display:block">Comments are hidden while the evaluation period is open. They appear after the administrator closes it.</p>' :
+    rows.filter(r => r.ok).map(r => '<h3>' + r.t + ': ' + r.cd + '</h3><ul class="qs">' + r.cm.map(c => '<li><span>' + c + '</span></li>').join("") + '</ul>').join("") || '<p class="sub">No comments yet.</p>',
+  // 4. Notes and improvement plans for weak results
+  follow: () => '<p class="sub" style="margin:0 0 12px">Lecturers with a final score below ' + ATTENTION + '%. Record the plan and its status.</p><p class="msg">' + msg + '</p>' +
+    (need().length ? tbl(["Lecturer", "Course", "Final score", "Plan or note"], need().map((r, i) => { const x = fu[r.key] || {}; return tr([r.t, r.cd, p1(r.fin),
+      '<input class="note" data-i="' + i + '" value="' + esc(x.note || "") + '" placeholder="Improvement plan or note" style="width:55%;padding:7px;border:1px solid #a9bbd6;border-radius:8px"> <select data-s="' + i + '" style="padding:7px;border-radius:8px">' + ["Planned", "In progress", "Done"].map(o => '<option' + (x.status === o ? " selected" : "") + '>' + o + '</option>').join("") + '</select> <button class="btn small" data-a="save" data-i="' + i + '">Save</button>']); }).join("")) : '<p class="sub">No lecturer is below the threshold.</p>'),
+  // 6. The department's lecturers and courses, with the year and semester each is taught in
+  courses: () => {
+    const L = LECTURERS[dept] || [], inp = 'style="width:100%;padding:7px;border:1px solid #a9bbd6;border-radius:8px"';
+    const yO = y => '<option value="">- select -</option>' + [1, 2, 3, 4, 5, 6, 7].map(n => '<option value="' + n + '"' + (yearNum(y) === String(n) ? " selected" : "") + '>Year ' + n + '</option>').join("");
+    const sO = s => '<option value="">- select -</option>' + SEMS.map(x => '<option value="' + x + '"' + (s === x ? " selected" : "") + '>Semester ' + x + '</option>').join("");
+    return '<p class="sub" style="margin:0 0 12px">Add the lecturers of your department and the courses they teach. The year and semester decide which students can evaluate a course: students see only the courses of their own year and semester.</p><p class="msg">' + msg + '</p>' +
+      '<form class="form-row" id="addCourse"><div><label>Lecturer</label><input name="lecturer" placeholder="e.g. Mr. Name A." required></div><div><label>Course</label><input name="course" required></div><div><label>Year</label><select name="year" required>' + yO("") + '</select></div><div><label>Semester</label><select name="sem" required>' + sO("") + '</select></div><button class="btn">Add course</button></form>' + '<form class="form-row" id="importCourses" style="display:block"><label style="font-size:15px">Add many at once: one per line, <b>Lecturer, Course, Year, Semester</b>. Paste the list or choose a CSV or text file (from Excel, use Save as CSV).</label><textarea name="csv" rows="5" required placeholder="Mr. Name A., Data Structures, 2, I" style="width:100%;padding:9px;border:1px solid #a9bbd6;border-radius:8px"></textarea><div style="margin-top:8px"><input type="file" accept=".csv,.txt,.tsv" data-fill="1"></div><div style="margin-top:10px"><button class="btn">Import lecturers and courses</button></div></form>' + 
+      (L.length ? tbl(["Lecturer", "Course", "Year", "Semester", "Actions"], L.map((r, i) => tr([
+        '<input class="cl" value="' + esc(r[0]) + '" ' + inp + '>', '<input class="cc" value="' + esc(r[1]) + '" ' + inp + '>',
+        '<select class="cy" ' + inp + '>' + yO(r[2]) + '</select>', '<select class="cs" ' + inp + '>' + sO(r[3]) + '</select>',
+        '<button class="btn small" data-a="csave" data-i="' + i + '">Save</button><button class="btn small red" data-a="cdel" data-i="' + i + '">Remove</button>'])).join("")) : '<p class="sub">No lecturers or courses in this department yet.</p>');
+  },
+  // 5. This period against the previous one (final scores in percent)
+  trend: () => '<p class="sub" style="margin:0 0 12px">Sample numbers. Real comparison needs the back end to keep earlier periods.</p>' +
+    tbl(["Lecturer", "Course", "Previous period", "This period", "Change"], rows.filter(r => r.ok).map(r => { const d = r.fin - r.prev;
+      return tr([r.t, r.cd, p1(r.prev), p1(r.fin), chip(d >= 1 ? "ex" : d <= -1 ? "un" : "vg", (d > 0 ? "&#9650; +" : d < 0 ? "&#9660; " : "= ") + d.toFixed(1) + " points")]); }).join(""))
+};
+const TABS = [["compare", "Compare evaluators"], ["response", "Participation"], ["comments", "Comments"], ["follow", "Follow-up"], ["trend", "Trends"], ["courses", "Lecturers and courses"]];
+function fillPick() {
+  const keys = [...new Set(allRows.map(r => r.k))].sort((a, b) => ysOrder(a) - ysOrder(b));
+  if (pick !== "all" && !keys.includes(pick)) { pick = "all"; rows = allRows; }
+  $("ysPick").innerHTML = '<option value="all">All years and semesters</option>' + keys.map(k => '<option value="' + k + '"' + (k === pick ? " selected" : "") + '>' + ysName(k) + '</option>').join("");
+}
+function draw() {
+  fillPick();
+  $("ysBar").hidden = tab === "courses";
+  $("tabs").innerHTML = TABS.map(([k, l]) => '<button class="mode' + (k === tab ? " on" : "") + '" data-tab="' + k + '">' + l + '</button>').join("");
+  $("panel").innerHTML = tab === "courses" ? PANELS.courses()
+   
+    : rows.length ? PANELS[tab]() : '<p class="sub">No results for this department' + (pick === "all" ? "" : " in this year and semester") + ' yet.</p>';
+}
+$("tabs").onclick = e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; msg = ""; draw(); } };
+$("ysPick").onchange = () => { pick = $("ysPick").value; rows = allRows.filter(r => pick === "all" || r.k === pick); msg = ""; draw(); };
+// Changes to the course list are saved for the whole system (the admin sees them too) and noted in the audit log
+function saveCourses(what) {
+  try { localStorage.setItem("assign", JSON.stringify(LECTURERS)); } catch (e) {}
+  let a = []; try { a = JSON.parse(localStorage.getItem("audit")) || []; } catch (e) {}
+  a.unshift({ t: new Date().toLocaleString("en-GB"), a: "Head " + me + " (" + dept + "): " + what });
+  try { localStorage.setItem("audit", JSON.stringify(a.slice(0, 200))); } catch (e) {}
+}
+$("panel").onsubmit = e => {
+  e.preventDefault();
+  if (e.target.id === "importCourses") {
+    const v = Object.fromEntries(new FormData(e.target)), r = addCourseRows(parseCourseLines(v.csv), dept, "", "");
+    if (r.added) saveCourses("imported " + r.added + " course(s) from a list");
+    msg = importMsg(r); build(); draw(); return;
+  }
+  if (e.target.id !== "addCourse") return;
+  const v = Object.fromEntries(new FormData(e.target)), l = v.lecturer.trim(), c = v.course.trim();
+  const list = (LECTURERS[dept] = LECTURERS[dept] || []);
+  if (list.some(r => r[0] === l && r[1] === c && yearNum(r[2]) === v.year && r[3] === v.sem)) msg = "That course is already in the list for this year and semester.";
+  else { list.push([l, c, v.year, v.sem]); list.sort((x, y) => x[0].localeCompare(y[0])); saveCourses("added " + c + " (" + l + "), Year " + v.year + ", Semester " + v.sem); msg = "Added " + esc(c) + " for Year " + v.year + ", Semester " + v.sem + "."; }
+  build(); draw();
+};
+$("panel").onchange = e => { const t = e.target; if (t.dataset.fill && t.files[0]) t.files[0].text().then(txt => { t.closest("form").querySelector("textarea").value = txt; }); };
+$("panel").onclick = e => {
+  const b = e.target.closest("button[data-a]");
+  if (!b) return;
+  const a = b.dataset.a, i = +b.dataset.i, tr_ = b.closest("tr");
+  if (a === "save") {
+    const r = need()[i];
+    fu[r.key] = { note: tr_.querySelector(".note").value.trim(), status: tr_.querySelector("select").value };
+    try { localStorage.setItem("followups", JSON.stringify(fu)); } catch (err) {}
+    msg = "Saved for " + r.t + ".";
+  } else if (a === "csave") {
+    const l = tr_.querySelector(".cl").value.trim(), c = tr_.querySelector(".cc").value.trim(), y = tr_.querySelector(".cy").value, s = tr_.querySelector(".cs").value;
+    if (!l || !c || !y || !s) msg = "Fill in the lecturer, the course, the year and the semester.";
+    else { LECTURERS[dept][i] = [l, c, y, s]; saveCourses("edited " + c + " (" + l + "), Year " + y + ", Semester " + s); msg = "Saved " + esc(c) + "."; }
+  } else if (a === "cdel") {
+    const r = LECTURERS[dept][i];
+    if (!confirm("Remove " + r[1] + " (" + r[0] + ") from the list? Students will no longer see it.")) return;
+    LECTURERS[dept].splice(i, 1); saveCourses("removed " + r[1] + " (" + r[0] + ")"); msg = "Removed.";
+  }
+  build(); draw();
+};
+draw();
+})();
+</script>
+</body>
+</html>

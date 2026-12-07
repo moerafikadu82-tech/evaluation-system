@@ -16,14 +16,15 @@
 <main class="stage">
   <div class="shape"></div>
   <div class="page"><form class="form-card" id="f">
-    <div class="head"><h1>Teacher Evaluation Form</h1><a class="back" href="lecturers.html">&larr; Back to lecturers</a></div>
+    <div class="head"><h1>Teacher Evaluation Form</h1><a class="back" id="backlink" href="lecturers.html">&larr; Back to lecturers</a></div>
+    <p class="kind" id="kind"></p>
+    <p class="pbanner closed" id="block" role="alert" hidden></p>
+    <p class="anon" id="anon" hidden>&#128274; Your answers are anonymous. The lecturer will never see who wrote them.</p>
     <div class="fields">
       <div><label>Department</label><input id="dept" readonly></div>
       <div><label>Lecturer's Name</label><input id="teacher" readonly></div>
       <div><label>Course Title</label><input id="course" readonly></div>
-      <div><label for="year">Academic Year</label><select id="year" required><option value="">Select</option><option>Year 1</option><option>Year 2</option><option>Year 3</option><option>Year 4</option><option>Year 5</option><option>Year 6</option><option>Year 7</option></select></div>
-      <div><label for="sem">Semester</label><select id="sem" required><option value="">Select</option><option>I</option><option>II</option></select></div>
-      <div><label for="date">Date</label><input type="date" id="date" required></div>
+      <div><label>Year and semester</label><input id="ys" readonly></div>
     </div>
     <p class="key"><b>Rating key:</b> 5 = excellent &nbsp; 4 = very good &nbsp; 3 = satisfactory &nbsp; 2 = fair &nbsp; 1 = unsatisfactory</p>
     <div class="table-wrapper">
@@ -34,31 +35,88 @@
     </div>
     <label class="comment" for="comment">Comment</label>
     <textarea id="comment" rows="3" placeholder="Write your comment here."></textarea>
+    <div id="extra" hidden><label class="comment" for="strengths">Strengths and areas to improve</label><textarea id="strengths" rows="3" placeholder="Write the main strengths and what can be improved."></textarea></div>
     <div class="btns"><button class="submit" type="submit">SUBMIT</button><button class="reset" type="reset">RESET</button></div>
   </form></div>
 </main>
 
+<div class="confirm" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="ctitle">
+  <div class="confirm-box">
+    <h2 id="ctitle">Submit your evaluation?</h2>
+    <p>You cannot change or take back your answers after you submit.</p>
+    <div class="cbtns"><button type="button" class="reset" id="cNo">GO BACK</button><button type="button" class="submit" id="cYes">YES, SUBMIT</button></div>
+  </div>
+</div>
+
 <script src="data.js"></script>
 <script>
 requireLogin();
-if (!q("teacher")) location.replace("lecturers.html");
-$("dept").value = sessionStorage.getItem("dept") || "";
-$("teacher").value = q("teacher") || "";
-$("course").value = q("course") || "";
+const teacher = q("teacher"), course = q("course");
+if (!teacher) location.replace("lecturers.html");
+const uid = sessionStorage.getItem("uid") || "";
+const type = ROLE_CATEGORIES[q("type")] ? q("type") : "student";
+$("kind").textContent = EVAL_TYPES[type];
+$("extra").hidden = !(type === "head" || type === "self");
+$("anon").hidden = !(type === "student" || type === "peer");   // anonymous for students and colleagues
 let n = 0, html = "";
-QUESTIONS.forEach(([cat, list]) => {
-  html += '<tr><th class="cat" colspan="6">' + cat + '</th></tr>';
+QUESTIONS.filter((c, i) => ROLE_CATEGORIES[type].includes(i + 1)).forEach(([cat, list]) => {
+  html += '<tr><th class="cat" colspan="6">' + escHtml(cat) + '</th></tr>';
   list.forEach(text => {
     n++;
-    html += '<tr><td>' + text + '</td>' + [5, 4, 3, 2, 1].map(v => '<td class="c"><input type="radio" name="q' + n + '" value="' + v + '"' + (v == 5 ? " required" : "") + '></td>').join("") + '</tr>';
+    html += '<tr><td>' + escHtml(text) + '</td>' + [5, 4, 3, 2, 1].map(v => '<td class="c"><input type="radio" name="q' + n + '" value="' + v + '"' + (v == 5 ? " required" : "") + ' aria-label="' + escHtml(text) + ': ' + v + '"></td>').join("") + '</tr>';
   });
 });
 $("rows").innerHTML = html;
-// DEMO ONLY: nothing is saved yet. Saving comes with the back end.
+
+// The course must be in this department's list. Year and semester come from the course, so nobody types them.
+const myDept = type === "dean" ? (q("dept") || "") : (sessionStorage.getItem("dept") || "");
+if (type === "dean") $("backlink").href = "quality.html";
+const row = type === "dean" ? [teacher, course, "", ""] : (LECTURERS[myDept] || []).find(r => r[0] === teacher && r[1] === course && (!q("year") || yearNum(r[2]) === q("year")) && (!q("sem") || r[3] === q("sem")));
+function fillAuto() {
+  $("dept").value = myDept;
+  $("teacher").value = teacher || "";
+  $("course").value = course || "";
+  $("ys").value = type === "dean" ? "Not applicable" : row ? ysLabel(row[2], row[3]) : "";
+}
+fillAuto();
+$("f").onreset = () => setTimeout(fillAuto, 0);    // RESET clears the ratings, not these fields
+
+// Is this evaluation allowed right now? Returns the reason if not.
+function blocked() {
+  if (!periodOpen()) return periodNote();
+  if (hasDone(uid, type, teacher, course)) return "You have already submitted this evaluation. Each evaluation can be submitted only once.";
+  if (type === "dean" && sessionStorage.getItem("role") !== "dean") return "Only a dean can evaluate a department head.";
+  if (!row) return "This course is not in the department's course list.";
+  if (type === "student") {   // a student may only evaluate courses of their own year and semester
+    const s = studentYS(uid);
+    if (!s.year || !s.sem) return "Your year and semester have not been set. Please ask the administrator.";
+    if (yearNum(row[2]) !== s.year || row[3] !== s.sem) return "You can only evaluate courses of your own year and semester (Year " + s.year + ", Semester " + s.sem + ").";
+  }
+  return "";
+}
+const why = blocked();
+if (why) {
+  $("block").textContent = why; $("block").hidden = false;
+  document.querySelectorAll("#rows input, #f textarea, #f select, .btns button").forEach(x => x.disabled = true);
+}
+
+// DEMO ONLY: the answers are not stored yet (that comes with the back end).
+// What IS stored is a separate "done" mark, so the same evaluation cannot be sent twice.
 $("f").onsubmit = e => {
   e.preventDefault();
-  alert("Thank you! Your evaluation was submitted.");
-  location.href = "lecturers.html";
+  const r = blocked();
+  if (r) { $("block").textContent = r; $("block").hidden = false; return; }
+  $("confirm").hidden = false;
+  $("cYes").focus();
+};
+$("cNo").onclick = () => { $("confirm").hidden = true; };
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("confirm").hidden = true; });
+$("cYes").onclick = () => {
+  const r = blocked();
+  $("confirm").hidden = true;
+  if (r) { $("block").textContent = r; $("block").hidden = false; return; }
+  markDone(uid, type, teacher, course);
+  location.href = (type === "dean" ? "quality.html" : "lecturers.html") + "?done=1&type=" + type;
 };
 </script>
 </body>

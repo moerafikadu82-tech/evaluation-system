@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Account - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="login.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a></nav>
+</div></header>
+<main class="stage center"><div class="shape"></div>
+  <form class="login-card" id="f">
+    <h1 style="font-size:36px">My account</h1>
+    <p class="dept" id="who"></p>
+    <p class="error" id="err"></p>
+    <p class="ok" id="ok" style="display:none;background:#dff5e6;border:1px solid #8fd0a4;color:#1b6a35;border-radius:8px;padding:8px;text-align:center;margin:16px 0 0"></p>
+    <label for="cur">Current password</label><div class="input"><input type="password" id="cur" required autocomplete="current-password"></div>
+    <label for="np">New password (at least 8 characters)</label><div class="input"><input type="password" id="np" minlength="8" required autocomplete="new-password"></div>
+    <label for="np2">Repeat new password</label><div class="input"><input type="password" id="np2" required autocomplete="new-password"></div>
+    <button class="go" type="submit">CHANGE PASSWORD</button>
+    <a class="back" id="back" href="home.html">&larr; Back</a>
+  </form>
+</main>
+<script src="data.js"></script>
+<script>
+requireLogin();
+const role = sessionStorage.getItem("role"), uid = sessionStorage.getItem("uid") || "";
+$("back").href = { admin: "admin.html", quality: "quality.html", dean: "quality.html", lecturer: "profile.html", head: "lecturers.html", student: "lecturers.html" }[role] || "home.html";
+const me = getUsers().find(u => u.id === uid);
+$("who").textContent = me ? me.name + " (" + uid + ")" : "";
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const err = m => { $("err").textContent = m; $("ok").style.display = "none"; };
+  const users = getUsers(), u = users.find(x => x.id === uid);
+  if (!u || !u.pw || (await hashPw(u.id, $("cur").value)) !== u.pw) return err("Your current password is not correct.");
+  if ($("np").value.length < 8) return err("The new password must be at least 8 characters.");
+  if ($("np").value !== $("np2").value) return err("The two new passwords are not the same.");
+  if ($("np").value === $("cur").value) return err("Choose a password different from the current one.");
+  u.pw = await hashPw(u.id, $("np").value);
+  saveUsers(users); auditLog(u.id + " changed their password");
+  $("err").textContent = ""; $("ok").textContent = "Your password was changed."; $("ok").style.display = "block";
+  $("f").reset();
+};
+</script>
+</body>
+</html>

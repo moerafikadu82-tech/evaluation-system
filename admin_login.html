@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Login - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="login.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="#">Help</a></nav>
+</div></header>
+
+<main class="stage center">
+  <div class="shape"></div>
+  <form class="login-card" id="f">
+    <div class="avatar"><svg width="66" height="66" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+    <h1>Admin Login</h1>
+    <p class="dept">System administrator only</p>
+    <p class="error" id="err"></p>
+    <label for="username">Administrator ID</label>
+    <div class="input"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><input type="text" id="username" placeholder="Enter your admin ID" autocomplete="username" required></div>
+    <label for="pw">Password</label>
+    <div class="input"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input type="password" id="pw" placeholder="Enter your password" autocomplete="current-password" required></div>
+    <label class="check"><input type="checkbox" id="show"> Show password</label>
+        <button class="go" type="submit">LOGIN &rarr;</button>
+    <a class="back" href="home.html">&larr; Back</a>
+  </form>
+</main>
+
+<script src="data.js"></script>
+<script>
+$("show").onchange = () => $("pw").type = $("show").checked ? "text" : "password";
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const fail = m => { $("err").textContent = m; };
+  fail("");
+  const r = await checkLogin($("username").value, $("pw").value);
+  if (r.error) return fail(r.error);
+  if (r.user.role !== "admin") return fail("This account is not an administrator account.");
+  if (r.mustChange) {
+    sessionStorage.setItem("pendingPw", JSON.stringify({ id: r.user.id, tmp: $("pw").value }));
+    location.href = "change_password.html?from=admin"; return;
+  }
+  sessionStorage.setItem("uid", r.user.id);
+  sessionStorage.setItem("dept", "-");
+  sessionStorage.setItem("role", "admin");
+  sessionStorage.setItem("me", "");
+  location.href = "admin.html";
+};
+</script>
+</body>
+</html>

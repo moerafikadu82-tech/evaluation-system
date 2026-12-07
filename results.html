@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Evaluation Results - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="lecturers.css">
+<link rel="stylesheet" href="results.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="home.html#colleges">Evaluation</a><a href="#">Help</a><button class="logout" onclick="logout()">Logout</button></nav>
+</div></header>
+
+<main class="stage">
+  <div class="shape"></div>
+  <div class="page">
+    <div class="card-box">
+      <div class="head"><h2 id="title"></h2><a class="back" id="back" href="lecturers.html">&larr; Back to lecturers</a></div>
+      <div class="tools">
+        <p class="note">Sample data for the prototype. Only averages are shown, so individual answers stay anonymous. Results are grouped by the year and semester of the course. Use Generate report for a table report of the whole department.</p>
+        <div class="actions">
+          <select id="deptPick" hidden></select>
+          <button class="btn-report" id="all">Generate report</button>
+          <select id="ysPick" aria-label="Year and semester"><option value="all">All years and semesters</option></select>
+          <select id="sort"><option value="name">Sort by: Lecturer name</option><option value="best">Sort by: Highest final score</option></select>
+        </div>
+      </div>
+      <p class="period" id="period"></p>
+      <p class="period" id="formula"></p>
+      <div class="summary" id="summary"></div>
+      <div class="table-wrapper">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="cert-modal" id="certModal" hidden>
+  <div class="cert-bar">
+    <button class="btn-report alt" id="certCsv">Download CSV</button>
+    <button class="btn-report" id="certPrint">Print / Save as PDF</button>
+    <button class="btn-report alt" id="certClose">Close</button>
+  </div>
+  <div class="cert-scroll" id="certs"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+requireLogin();
+const role = sessionStorage.getItem("role") || "student";
+if (role !== "head" && role !== "quality" && role !== "dean") {
+  document.querySelector(".card-box").innerHTML = '<div class="head"><h2>Access denied</h2></div><p class="note">Only the department head and the quality assurance office or dean can view evaluation results.</p><p><a class="back" href="lecturers.html">&larr; Back to lecturers</a></p>';
+  return;
+}
+// A department head only sees (and reports on) their own department.
+// The quality office / dean can pick any department.
+const ALL = role === "dean" ? (COLLEGES[sessionStorage.getItem("college")] || []) : Object.values(COLLEGES).flat();   // a dean sees only their own college
+let dept = sessionStorage.getItem("dept") || "";
+if (role !== "head") {
+  $("back").href = "quality.html"; $("back").innerHTML = "&larr; Back to the dashboard";
+  if (!ALL.includes(dept)) dept = "Computer Science";
+  $("deptPick").hidden = false;
+  $("deptPick").innerHTML = ALL.map(d => '<option' + (d === dept ? ' selected' : '') + '>' + d + '</option>').join("");
+  $("deptPick").onchange = () => { dept = $("deptPick").value; pick = "all"; draw(); };
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const TYPES = [["student", "Student"], ["head", "Head"], ["peer", "Peer"], ["self", "Self"]];
+const P = x => x.toFixed(1) + "%";
+// Final score of a result row in percent (null while there are too few student evaluations)
+const fin = r => r[2] >= MIN_EVALS ? finalPct(typeScores(dept, r[0], r[1])) : null;
+const bar = p => '<td class="sc"><span>' + P(p) + '</span><i style="width:' + p + '%"></i></td>';
+const box = (n, l) => '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>';
+const base = () => (RESULTS[dept] || []).filter(r => !(role === "head" && r[0] === sessionStorage.getItem("me")));   // a head's own results go to the dean / quality office
+let pick = "all", shown = [];
+
+// ===== Year and semester =====
+// Each result row belongs to a course, and the course list says which year and semester it is taught in.
+const ysKey = r => { const c = courseYS(dept, r[0], r[1]); return c.year && c.sem ? c.year + "|" + c.sem : ""; };
+const ysName = k => k ? "Year " + k.split("|")[0] + ", Semester " + k.split("|")[1] : "Year and semester not set";
+const ysOrder = k => k ? +k.split("|")[0] * 10 + (k.split("|")[1] === "II" ? 2 : 1) : 999;
+const data = () => base().filter(r => pick === "all" || ysKey(r) === pick);
+const groups = list => {
+  const m = new Map();
+  list.forEach(r => { const k = ysKey(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); });
+  return [...m.entries()].sort((a, b) => ysOrder(a[0]) - ysOrder(b[0]));
+};
+// Average final score of several rows, counted by the number of student evaluations
+const weighted = rs => { const ok = rs.filter(r => r[2] >= MIN_EVALS); return ok.length ? ok.reduce((a, r) => a + fin(r) * r[2], 0) / ok.reduce((a, r) => a + r[2], 0) : null; };
+const thead = () => '<tr><th>No.</th><th>Lecturer</th><th>Course</th><th>Evaluations</th>' + TYPES.map(([t, n]) => '<th>' + n + ' (' + WEIGHTS[t] + '%)</th>').join("") + '<th>Final score</th></tr>';
+const groupRow = (k, rs) => { const w = weighted(rs); return '<tr class="grp"><th colspan="9">' + ysName(k) + ': ' + rs.reduce((a, r) => a + r[2], 0) + ' evaluations' + (w !== null ? ', final score ' + P(w) + ' (' + ratingPct(w)[0] + ')' : "") + '</th></tr>'; };
+const rowHtml = (r, i, bars) => {
+  const [name, course, n] = r;
+  const head = '<td>' + (i + 1) + '</td><td>' + esc(name) + '</td><td>' + esc(course) + '</td><td>' + n + '</td>';
+  if (n < MIN_EVALS) return '<tr>' + head + '<td colspan="5" class="low">Not enough evaluations yet (minimum ' + MIN_EVALS + ')</td></tr>';
+  const sc = typeScores(dept, name, course), f = fin(r);
+  return '<tr>' + head + TYPES.map(([t]) => sc[t] == null ? '<td>-</td>' : bars ? bar(pct(sc[t])) : '<td>' + P(pct(sc[t])) + '</td>').join("") + '<td><b>' + P(f) + '</b></td></tr>';
+};
+const tableBody = bars => groups(shown).map(([k, rs]) => groupRow(k, rs) + rs.map((r, i) => rowHtml(r, i, bars)).join("")).join("");
+function fillPick() {
+  const keys = [...new Set(base().map(ysKey))].sort((a, b) => ysOrder(a) - ysOrder(b));
+  if (pick !== "all" && !keys.includes(pick)) pick = "all";
+  $("ysPick").innerHTML = '<option value="all">All years and semesters</option>' + keys.map(k => '<option value="' + k + '"' + (k === pick ? " selected" : "") + '>' + ysName(k) + '</option>').join("");
+}
+
+function draw() {
+  fillPick();
+  const all = data();
+  shown = all.slice();
+  if ($("sort").value === "best") shown.sort((a, b) => (fin(b) ?? -1) - (fin(a) ?? -1));
+  $("title").textContent = dept + " Evaluation Results";
+  $("thead").innerHTML = thead();
+  $("all").disabled = !all.length;
+  $("period").textContent = periodOpen() ? "The evaluation period is still open (" + periodText() + "). Results may still change, so generate the final report after it is closed." : "Evaluation period: " + periodText() + ".";
+  $("formula").textContent = "Final score (out of 100%) = " + weightsText() + ". Each evaluator's score out of 5 is first turned into a percent.";
+  if (!all.length) {
+    $("summary").innerHTML = "";
+    $("rows").innerHTML = '<tr><td colspan="9" style="text-align:center">No evaluation results for this department' + (pick === "all" ? "" : " in this year and semester") + ' yet.</td></tr>';
+    return;
+  }
+  // Only lecturers with enough evaluations are counted in the averages
+  const ok = all.filter(r => r[2] >= MIN_EVALS);
+  let sum = box(all.reduce((a, r) => a + r[2], 0), "Total evaluations");
+  if (ok.length) {
+    const best = ok.reduce((b, r) => fin(r) > fin(b) ? r : b);
+    sum += box(P(weighted(all)), "Department final score") + box(P(fin(best)), "Highest rated: " + best[0] + " (" + best[1] + ")");
+  }
+  $("summary").innerHTML = sum;
+  $("rows").innerHTML = tableBody(true);
+}
+
+// ===== Department report in table form =====
+function reportHtml() {
+  const all = data(), ok = all.filter(r => r[2] >= MIN_EVALS);
+  const total = all.reduce((a, r) => a + r[2], 0);
+  const lecturers = new Set(ok.map(r => r[0])).size;
+  let sum = '<div>Total evaluations<br><b>' + total + '</b></div><div>Lecturers rated<br><b>' + lecturers + '</b></div>';
+  if (ok.length) {
+    const overall = weighted(all);
+    const best = ok.reduce((b, r) => fin(r) > fin(b) ? r : b);
+    sum += '<div>Department final score<br><b>' + P(overall) + ' (' + ratingPct(overall)[0] + ')</b></div><div>Highest rated<br><b>' + esc(best[0]) + ' (' + P(fin(best)) + ')</b></div>';
+  }
+  const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const signer = role === "head" ? (sessionStorage.getItem("me") || "") : "";
+  return '<div class="report">' +
+    '<div class="r-head"><img src="wallaga.png" alt="" onerror="this.remove()"><div><h1>Lecturer Evaluation Report</h1><p>Wollega University</p></div></div>' +
+    '<div class="r-meta"><div><b>Department:</b> ' + esc(dept) + '</div><div><b>Date generated:</b> ' + today + '</div><div><b>Evaluation period:</b> ' + esc(periodText()) + '</div><div><b>Prepared for:</b> ' + (role === "head" ? "Department head" : "Quality office / dean") + '</div><div><b>Year and semester:</b> ' + (pick === "all" ? "All, shown group by group" : ysName(pick)) + '</div></div>' +
+    '<div class="r-sum">' + sum + '</div>' +
+    '<table><thead>' + thead() + '</thead><tbody>' + tableBody(false) + '</tbody></table>' +
+    '<p class="r-note">Final score (out of 100%) = ' + weightsText() + '. Each evaluator\'s score out of 5 is first turned into a percent. Only averages are shown, so individual answers stay anonymous. Courses with fewer than ' + MIN_EVALS + ' student evaluations are not rated.</p>' +
+    '<div class="r-sign"><div><span>' + esc(signer) + '</span><i></i><small>Department head</small></div><div><span></span><i></i><small>Quality assurance office</small></div></div>' +
+  '</div>';
+}
+function openReport() {
+  $("certs").innerHTML = reportHtml();
+  $("certModal").hidden = false;
+  document.body.classList.add("cert-open");
+}
+function downloadCsv() {
+  const cell = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const lines = [["No.", "Year", "Semester", "Lecturer", "Course", "Student evaluations", "Student %", "Head %", "Peer %", "Self %", "Final score %"]];
+  groups(shown).forEach(([k, rs]) => rs.forEach((r, i) => {
+    const [y, sm] = k ? k.split("|") : ["", ""], [name, course, n] = r;
+    if (n < MIN_EVALS) lines.push([i + 1, y, sm, name, course, n, "", "", "", "", "Not enough evaluations"]);
+    else { const sc = typeScores(dept, name, course); lines.push([i + 1, y, sm, name, course, n, ...TYPES.map(([t]) => sc[t] == null ? "" : pct(sc[t]).toFixed(1)), fin(r).toFixed(1)]); }
+  }));
+  const blob = new Blob(["\ufeff" + lines.map(l => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "evaluation-report-" + dept.replace(/\s+/g, "-").toLowerCase() + (pick !== "all" && pick ? "-year" + pick.split("|")[0] + "-sem" + pick.split("|")[1] : "") + ".csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+$("all").onclick = openReport;
+$("certCsv").onclick = downloadCsv;
+$("certPrint").onclick = () => window.print();
+$("certClose").onclick = () => { $("certModal").hidden = true; document.body.classList.remove("cert-open"); };
+$("sort").onchange = draw;
+$("ysPick").onchange = () => { pick = $("ysPick").value; draw(); };
+draw();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+/* Header and background come from dept.css; card and table come from lecturers.css */
+.head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.head h2 { margin: 0; }
+.back { color: var(--blue); font-weight: 600; text-decoration: none; font-size: 15px; }
+.back:hover { text-decoration: underline; }
+.tools { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin: 8px 0 16px; }
+.note { margin: 0; color: var(--muted); font-size: 14px; }
+.tools select { padding: 8px 12px; border: 1px solid #a9bbd6; border-radius: 8px; font-size: 15px; color: var(--navy); background: #fff; }
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px; }
+.stat { background: #eef4fd; border: 1px solid #dbe4f2; border-radius: 12px; padding: 16px 18px; }
+.stat b { display: block; font-size: 30px; color: #0f6fe6; }
+.stat span { font-size: 14px; color: var(--muted); }
+td:nth-child(n+4) { text-align: center; }
+.sc { position: relative; min-width: 72px; }
+.sc span { position: relative; z-index: 1; }
+.sc i { position: absolute; left: 0; bottom: 0; height: 4px; background: #1f6fe0; border-radius: 2px; }
+.low { color: var(--muted); font-style: italic; }
+.chip { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.ex { background: #dff5e6; color: #1b7a3a; } .vg { background: #e0efff; color: #0f5fb8; }
+.sa { background: #fff4d6; color: #8a6100; } .fa { background: #ffe8d1; color: #a1510b; } .un { background: #fde8e8; color: #b00020; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.actions select[hidden] { display: none; }
+.btn-report { background: #0f6fe6; color: #fff; border: 0; border-radius: 8px; padding: 9px 18px; font-size: 15px; cursor: pointer; }
+.btn-report:hover { background: #0a55b8; }
+.btn-report.alt { background: #fff; color: #0f6fe6; border: 1px solid #0f6fe6; }
+.btn-report.alt:hover { background: #eef4fd; }
+
+/* ===== Report window ===== */
+.cert-modal { position: fixed; inset: 0; z-index: 50; background: rgba(10,30,62,.72); display: flex; flex-direction: column; }
+.cert-modal[hidden] { display: none; }
+.cert-bar { display: flex; gap: 10px; justify-content: center; padding: 14px; }
+.cert-scroll { flex: 1; overflow: auto; padding: 0 16px 24px; }
+
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  body.cert-open > *:not(.cert-modal) { display: none !important; }
+  body.cert-open { background: #fff; }
+  .cert-modal { position: static; background: none; display: block; }
+  .cert-bar { display: none; }
+  .cert-scroll { overflow: visible; padding: 0; }
+}
+
+.period { margin: 0 0 14px; padding: 10px 14px; background: #eef4fd; border: 1px solid #dbe4f2; border-radius: 8px; font-size: 14px; color: var(--muted); }
+.btn-report:disabled { background: #9fb3d1; cursor: not-allowed; }
+
+/* ===== Department report ===== */
+.report { width: min(100%, 1080px); margin: 0 auto; background: #fff; color: #17365f; padding: 32px 36px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+.r-head { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid #17365f; padding-bottom: 12px; margin-bottom: 14px; }
+.r-head img { width: 64px; height: 64px; object-fit: contain; }
+.r-head h1 { margin: 0; font-size: 26px; max-width: none; }
+.r-head p { margin: 2px 0 0; color: #52647f; font-size: 15px; }
+.r-meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 24px; font-size: 14px; margin-bottom: 14px; }
+.r-sum { display: flex; flex-wrap: wrap; gap: 14px 36px; margin-bottom: 16px; font-size: 13px; color: #52647f; }
+.r-sum b { font-size: 18px; color: #17365f; }
+.report table { font-size: 13px; }
+.report th, .report td { padding: 6px 8px; }
+.r-note { margin: 10px 0 0; font-size: 12px; color: #52647f; }
+.r-sign { display: flex; gap: 60px; margin-top: 44px; }
+.r-sign > div { flex: 1; text-align: center; }
+.r-sign span { display: block; min-height: 20px; font-weight: 600; font-size: 14px; }
+.r-sign i { display: block; border-top: 1px solid #17365f; margin: 2px 0 4px; }
+.r-sign small { font-size: 12px; color: #52647f; }
+@media (max-width: 700px) { .report { padding: 18px 14px; } .r-meta { grid-template-columns: 1fr; } }
+@media print {
+  .report { width: auto; box-shadow: none; padding: 12mm; }
+  .report .chip { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* Year and semester group rows */
+tr.grp th { background: #dbe7f8; text-align: left; padding: 10px 14px; }
+.report tr.grp th { padding: 6px 8px; }

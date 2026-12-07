@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quality Office / Dean Login - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="login.css">
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="#">Help</a></nav>
+</div></header>
+
+<main class="stage center">
+  <div class="shape"></div>
+  <form class="login-card" id="f">
+    <div class="avatar"><svg width="66" height="66" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg></div>
+    <h1 style="font-size:40px">Quality Office / Dean</h1>
+    <p class="dept">Quality assurance office and dean only</p>
+    <p class="error" id="err"></p>
+    <label for="username">Quality office / Dean ID</label>
+    <div class="input"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><input type="text" id="username" placeholder="Enter your ID" autocomplete="username" required></div>
+    <label for="pw">Password</label>
+    <div class="input"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input type="password" id="pw" placeholder="Enter your password" autocomplete="current-password" required></div>
+    <label class="check"><input type="checkbox" id="show"> Show password</label>
+        <button class="go" type="submit">LOGIN &rarr;</button>
+    <a class="back" href="home.html">&larr; Back</a>
+  </form>
+</main>
+
+<script src="data.js"></script>
+<script>
+$("show").onchange = () => $("pw").type = $("show").checked ? "text" : "password";
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const fail = m => { $("err").textContent = m; };
+  fail("");
+  const r = await checkLogin($("username").value, $("pw").value);
+  if (r.error) return fail(r.error);
+  if (!["quality", "dean"].includes(r.user.role)) return fail("This account is not a quality office or dean account.");
+  if (r.user.role === "dean" && !COLLEGES[r.user.dept]) return fail("No college is set for this dean account. Please contact the administrator.");
+  if (r.mustChange) {
+    sessionStorage.setItem("pendingPw", JSON.stringify({ id: r.user.id, tmp: $("pw").value }));
+    location.href = "change_password.html?from=quality"; return;
+  }
+  sessionStorage.setItem("uid", r.user.id);
+  sessionStorage.setItem("dept", "-");
+  sessionStorage.setItem("role", r.user.role);
+  sessionStorage.setItem("college", r.user.role === "dean" ? r.user.dept : "");
+  sessionStorage.setItem("me", "");
+  location.href = "quality.html";
+};
+</script>
+</body>
+</html>

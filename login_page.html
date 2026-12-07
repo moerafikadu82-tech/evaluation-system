@@ -25,7 +25,7 @@
     <label for="pw">Password</label>
     <div class="input"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><input type="password" id="pw" placeholder="Enter your password" autocomplete="current-password" required></div>
     <label class="check"><input type="checkbox" id="show"> Show password</label>
-    <a class="forgot" href="#">Forgot Password?</a>
+    <a class="forgot" id="forgot" href="change_password.html">Forgot Password?</a>
     <button class="go" type="submit">LOGIN &rarr;</button>
     <a class="back" id="back" href="home.html">&larr; Back</a>
   </form>
@@ -37,12 +37,32 @@ const dept = q("dept");
 if (!Object.values(COLLEGES).flat().includes(dept)) location.replace("home.html");
 $("dept").textContent = dept;
 $("back").href = "departments.html?college=" + encodeURIComponent(q("college") || "");
+const back = "?dept=" + encodeURIComponent(dept) + "&college=" + encodeURIComponent(q("college") || "");
+$("forgot").href = "change_password.html" + back;
 $("show").onchange = () => $("pw").type = $("show").checked ? "text" : "password";
-// DEMO ONLY: any ID and password is accepted. Real checking comes with the back end.
-$("f").onsubmit = e => {
+// Only accounts created by the administrator can log in. The role comes from the account, not from a choice on this page.
+$("f").onsubmit = async e => {
   e.preventDefault();
+  const fail = m => { $("err").textContent = m; };
+  fail("");
+  const r = await checkLogin($("username").value, $("pw").value);
+  if (r.error) return fail(r.error);
+  const u = r.user;
+  if (u.role === "admin") return fail("Administrators log in with the Admin button on the home page.");
+  if (u.role === "quality" || u.role === "dean") return fail("The quality office and dean log in with the Quality office / Dean button on the home page.");
+  if (r.mustChange) {   // first login with a temporary password: choose a new one first
+    sessionStorage.setItem("pendingPw", JSON.stringify({ id: u.id, tmp: $("pw").value }));
+    location.href = "change_password.html" + back; return;
+  }
+  if (u.dept !== dept) return fail("This account belongs to the Department of " + u.dept + ". Go back and choose that department.");
+  let heads = {}; try { heads = JSON.parse(localStorage.getItem("heads")) || {}; } catch (x) {}
+  const norm = s => String(s || "").toLowerCase().replace(/[.\s]+/g, " ").trim();   // "Mr. Tadele D." and "mr tadele d" count as the same name
+  if (u.role === "head" && heads[u.dept] && norm(heads[u.dept]) !== norm(u.name)) return fail("You are not the registered head of this department. The administrator has registered " + heads[u.dept] + " as head of " + u.dept + ".");
+  sessionStorage.setItem("uid", u.id);
   sessionStorage.setItem("dept", dept);
-  location.href = "lecturers.html";
+  sessionStorage.setItem("role", u.role);
+  sessionStorage.setItem("me", ["lecturer", "head"].includes(u.role) ? u.name : "");
+  location.href = u.role === "quality" ? "quality.html" : u.role === "lecturer" ? "profile.html" : "lecturers.html";
 };
 </script>
 </body>

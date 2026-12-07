@@ -23,3 +23,5 @@
 .error { color: #b00020; background: #fde8e8; border: 1px solid #b00020; border-radius: 8px; padding: 8px; text-align: center; margin: 16px 0 0; }
 .error:empty { display: none; }
 @media (max-width: 600px) { .login-card { padding: 24px 20px; } .login-card h1 { font-size: 40px; } }
+.input select { flex: 1; min-width: 0; border: 0; outline: 0; padding: 14px; font-size: 17px; background: #fff; color: var(--navy); }
+.demo { font-size: 14px; color: var(--muted); margin: 10px 0 0; }

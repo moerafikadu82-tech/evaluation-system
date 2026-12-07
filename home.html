@@ -14,7 +14,7 @@
     <span class="mark"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg></span>
     <span><b>Wollega University</b><small>LECTURER EVALUATION</small></span>
   </a>
-  <nav><a href="#colleges">Colleges</a><a href="#how">How it works</a><a href="#news">Announcements</a><a class="login" href="#colleges">Login</a></nav>
+  <nav><a href="#colleges">Colleges</a><a href="#how">How it works</a><a href="#news">Announcements</a><a class="admin-btn" href="quality_login.html">Quality office / Dean</a><a class="admin-btn" href="admin_login.html">Admin</a></nav>
 </div></header>
 
 <section class="hero"><div class="container"><div>
@@ -70,8 +70,12 @@ const ICON = {
   "Business and Economics": '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>'
 };
 Object.keys(COLLEGES).forEach(c => {
-  $("cards").innerHTML += '<a class="card" href="departments.html?college=' + encodeURIComponent(c) + '"><div class="ico">' + svg(ICON[c]) + '</div><b>' + c + '</b><span>Select college &#8599;</span></a>';
+  $("cards").innerHTML += '<a class="card" href="departments.html?college=' + encodeURIComponent(c) + '"><div class="ico">' + svg(ICON[c] || '<circle cx="12" cy="12" r="9"/>') + '</div><b>' + c + '</b><span>Select college &#8599;</span></a>';
 });
+try {   // announcements added by the admin replace the defaults
+  const nt = JSON.parse(localStorage.getItem("notices")), e = s => String(s).replace(/</g, "&lt;");
+  if (nt && nt.length) $("news").innerHTML = '<div class="eyebrow">Stay informed</div><h2>Announcements</h2>' + nt.map(x => '<article><span class="chip">' + e(x.type) + '</span><h3>' + e(x.title) + '</h3><p>' + e(x.text) + '</p></article>').join("");
+} catch (e) {}
 const FEATURES = [
   ["Thoughtful feedback", "Share what makes learning better", '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'],
   ["Purposeful evaluation", "Focused on teaching quality", '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>'],

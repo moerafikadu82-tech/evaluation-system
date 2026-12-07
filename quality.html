@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quality Dashboard - Wollega University</title>
+<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="lecturers.css">
+<link rel="stylesheet" href="results.css">
+<style>
+.report h3 { margin: 18px 0 6px; font-size: 16px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 900px) { .two { grid-template-columns: 1fr; } }
+td.l, th.l { text-align: left !important; }
+.done { color: #1b7a3a; font-weight: 700; }
+.go-btn { background: #fff; color: #0f6fe6; border: 1px solid #0f6fe6; border-radius: 7px; padding: 6px 12px; font-size: 14px; cursor: pointer; }
+.go-btn:hover { background: #eef4fd; }
+</style>
+</head>
+<body>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
+  <nav><a href="home.html">Home</a><a href="my_account.html">My account</a><a href="#">Help</a><button class="logout" onclick="logout()">Logout</button></nav>
+</div></header>
+
+<main class="stage">
+  <div class="shape"></div>
+  <div class="page">
+    <div class="card-box">
+      <div class="head"><h2 id="title"></h2></div>
+      <p class="period" id="flash" role="status" hidden style="background:#dff5e6;border-color:#8fd0a4;color:#1b6a35"></p>
+      <div class="tools">
+        <p class="note">Sample data for the prototype. Only averages are shown, so individual answers stay anonymous.</p>
+        <div class="actions"><button class="btn-report" id="all">Generate report</button></div>
+      </div>
+      <div id="release"></div>
+      <p class="period" id="period"></p>
+      <p class="period" id="formula"></p>
+      <div class="summary" id="summary"></div>
+      <div class="modes" id="tabs"></div>
+      <div id="panel"></div>
+    </div>
+  </div>
+</main>
+
+<div class="cert-modal" id="certModal" hidden>
+  <div class="cert-bar">
+    <button class="btn-report alt" id="certCsv">Download CSV</button>
+    <button class="btn-report" id="certPrint">Print / Save as PDF</button>
+    <button class="btn-report alt" id="certClose">Close</button>
+  </div>
+  <div class="cert-scroll" id="certs"></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function () {
+requireLogin();
+const role = sessionStorage.getItem("role"), college = sessionStorage.getItem("college") || "", uid = sessionStorage.getItem("uid") || "";
+if (role !== "quality" && role !== "dean") {
+  document.querySelector(".card-box").innerHTML = '<div class="head"><h2>Access denied</h2></div><p class="note">Only the quality assurance office or a dean can open this dashboard.</p><p><a class="back" href="home.html">&larr; Back to home</a></p>';
+  return;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const T = [["student", "Student"], ["head", "Head"], ["peer", "Peer"], ["self", "Self"]];
+const CATS = ["Teaching", "Classroom", "Interaction", "Assessment"];
+const P = x => x == null ? "-" : x.toFixed(1) + "%";
+const clamp = x => Math.min(100, Math.max(20, x));
+// A dean sees only their own college; the quality office sees every college
+const DEPTS = Object.entries(COLLEGES).flatMap(([c, ds]) => ds.map(d => ({ d, c }))).filter(x => role !== "dean" || x.c === college);
+$("title").textContent = role === "dean" ? "Dean dashboard: " + college : "Quality office dashboard";
+if (q("done")) { $("flash").textContent = "Thank you! Your evaluation was submitted. It cannot be changed."; $("flash").hidden = false; }
+if (role === "dean" && !COLLEGES[college]) { $("panel").innerHTML = '<p class="note">No college is set for this dean account. Please contact the administrator.</p>'; $("all").disabled = true; return; }
+
+// Totals for a list of departments. Only courses with enough student evaluations are rated, and
+// averages are counted by the number of student evaluations, like on the results page.
+function agg(names) {
+  const o = { evals: 0, rated: 0, below: 0, n: 0, fs: 0, ts: {}, tw: {}, cs: [0, 0, 0, 0] };
+  T.forEach(([t]) => { o.ts[t] = 0; o.tw[t] = 0; });
+  names.forEach(d => (RESULTS[d] || []).forEach(r => {
+    o.evals += r[2];
+    if (r[2] < MIN_EVALS) { o.below++; return; }
+    const sc = typeScores(d, r[0], r[1]);
+    o.rated++; o.n += r[2]; o.fs += finalPct(sc) * r[2];
+    T.forEach(([t]) => { if (sc[t] != null) { o.ts[t] += pct(sc[t]) * r[2]; o.tw[t] += r[2]; } });
+    r[3].forEach((v, k) => { o.cs[k] += pct(v) * r[2]; });
+  }));
+  o.final = o.n ? o.fs / o.n : null;
+  o.type = t => o.tw[t] ? o.ts[t] / o.tw[t] : null;
+  o.cat = k => o.n ? o.cs[k] / o.n : null;
+  return o;
+}
+const byFinal = (a, b) => b.a.final - a.a.final;
+const deptRows = DEPTS.map(x => ({ ...x, a: agg([x.d]) })).filter(x => x.a.rated).sort(byFinal);
+const noData = DEPTS.filter(x => !(RESULTS[x.d] || []).some(r => r[2] >= MIN_EVALS)).map(x => x.d);
+const collegeRows = Object.keys(COLLEGES).filter(c => role !== "dean" || c === college).map(c => ({ c, a: agg(COLLEGES[c]), nd: deptRows.filter(x => x.c === c).length, of: COLLEGES[c].length })).filter(x => x.a.rated).sort(byFinal);
+const uni = agg(DEPTS.map(x => x.d));
+const lecRows = DEPTS.flatMap(x => (RESULTS[x.d] || []).filter(r => r[2] >= MIN_EVALS).map(r => { const cy = courseYS(x.d, r[0], r[1]); return { l: r[0], course: r[1], d: x.d, n: r[2], f: finalPct(typeScores(x.d, r[0], r[1])), k: cy.year && cy.sem ? cy.year + "|" + cy.sem : "" }; })).sort((a, b) => b.f - a.f);
+const top = lecRows.slice(0, 5), bottom = lecRows.slice(Math.max(5, lecRows.length - 5)).reverse();
+const ysName = k => k ? "Year " + k.split("|")[0] + ", Semester " + k.split("|")[1] : "Year and semester not set";
+function part(d) { let ev = 0, en = 0; (RESULTS[d] || []).forEach(r => { ev += r[2]; en += Math.max(enrolledFor(d, r[0], r[1]), r[2]); }); return { ev, en, rate: en ? Math.min(100, ev / en * 100) : null }; }
+const partRows = DEPTS.filter(x => (RESULTS[x.d] || []).length).map(x => ({ ...x, p: part(x.d) })).sort((a, b) => a.p.rate - b.p.rate);
+const fu = load("followups", {});
+const followRows = d => (RESULTS[d] || []).filter(r => r[2] >= MIN_EVALS).map(r => ({ l: r[0], c: r[1], f: finalPct(typeScores(d, r[0], r[1])), x: fu[r[0] + "|" + r[1]] })).filter(x => x.f < FOLLOWUP_BELOW);
+const alertT = () => +localStorage.getItem("alertBelow") || FOLLOWUP_BELOW;
+
+const tag = (i, n) => n < 2 ? "" : i === 0 ? ' <span class="chip ex">Highest</span>' : i === n - 1 ? ' <span class="chip un">Lowest</span>' : "";
+const chip = (cls, t) => '<span class="chip ' + cls + '">' + t + '</span>';
+const bar = p => '<td class="sc"><span><b>' + P(p) + '</b></span><i style="width:' + p + '%"></i></td>';
+const rating = p => { const [t, c] = ratingPct(p); return '<td>' + chip(c, t) + '</td>'; };
+const types = a => T.map(([t]) => '<td>' + P(a.type(t)) + '</td>').join("");
+const wrap = (h, b) => '<div class="table-wrapper"><table><thead><tr>' + h + '</tr></thead><tbody>' + b + '</tbody></table></div>';
+const th = (...x) => x.map(v => '<th' + (v[0] === "<" ? "" : "") + '>' + v + '</th>').join("");
+const thl = (...x) => x.map(v => '<th class="l">' + v + '</th>').join("");
+const typeHead = () => '<th>Student ' + WEIGHTS.student + '%</th><th>Head ' + WEIGHTS.head + '%</th><th>Peer ' + WEIGHTS.peer + '%</th><th>Self ' + WEIGHTS.self + '%</th><th>Final score</th><th>Rating</th>';
+const deptTable = live => wrap('<th>Rank</th>' + thl("Department", "College") + th("Evaluations") + typeHead() + (live ? "<th>Details</th>" : ""),
+  deptRows.map((x, i) => '<tr><td>' + (i + 1) + '</td><td class="l">' + esc(x.d) + (live ? tag(i, deptRows.length) : "") + '</td><td class="l">' + esc(x.c) + '</td><td>' + x.a.evals + '</td>' + types(x.a) + (live ? bar(x.a.final) : '<td><b>' + P(x.a.final) + '</b></td>') + rating(x.a.final) + (live ? '<td><button class="go-btn" data-d="' + esc(x.d) + '">View</button></td>' : "") + '</tr>').join(""));
+const collegeTable = live => wrap('<th>Rank</th>' + thl("College") + th("Departments rated", "Evaluations") + typeHead(),
+  collegeRows.map((x, i) => '<tr><td>' + (i + 1) + '</td><td class="l">' + esc(x.c) + (live ? tag(i, collegeRows.length) : "") + '</td><td>' + x.nd + ' of ' + x.of + '</td><td>' + x.a.evals + '</td>' + types(x.a) + (live ? bar(x.a.final) : '<td><b>' + P(x.a.final) + '</b></td>') + rating(x.a.final) + '</tr>').join(""));
+const lecTable = (rows, ys) => wrap('<th>Rank</th>' + thl("Lecturer", "Course", "Department") + (ys ? thl("Year and semester") + th("Evaluations") : "") + th("Final score"),
+  rows.map((x, i) => '<tr><td>' + (i + 1) + '</td><td class="l">' + esc(x.l) + '</td><td class="l">' + esc(x.course) + '</td><td class="l">' + esc(x.d) + '</td>' + (ys ? '<td class="l">' + ysName(x.k) + '</td><td>' + x.n + '</td>' : "") + '<td><b>' + P(x.f) + '</b></td></tr>').join(""));
+// Weakest area of each row, so the university can see where training is needed
+const catTable = () => { const all = [["University" + (role === "dean" ? " (" + esc(college) + ")" : ""), uni], ...deptRows.map(x => [esc(x.d), x.a])];
+  return wrap(thl("") + CATS.map(c => "<th>" + c + "</th>").join("") + th("Weakest area"), all.map(([nm, a], i) => { const v = CATS.map((c, k) => a.cat(k)), m = Math.min(...v);
+    return '<tr' + (i === 0 ? ' style="font-weight:700"' : "") + '><td class="l">' + nm + '</td>' + v.map(x => '<td' + (x === m ? ' style="background:#fde8e8"' : "") + '>' + P(x) + '</td>').join("") + '<td>' + CATS[v.indexOf(m)] + '</td></tr>'; }).join(""));
+};
+const partTable = () => wrap(thl("Department") + th("Evaluations received", "Students who could evaluate", "Response", "Status"),
+  partRows.map(x => '<tr><td class="l">' + esc(x.d) + '</td><td>' + x.p.ev + '</td><td>' + x.p.en + '</td><td>' + P(x.p.rate) + '</td><td>' + (x.p.rate >= 70 ? chip("vg", "Good") : x.p.rate >= 50 ? chip("sa", "Fair") : chip("un", "Low")) + '</td></tr>').join(""));
+const followTable = () => wrap(thl("Department") + th("Below " + FOLLOWUP_BELOW + "%", "With a plan", "Done", "Without a plan", "Status"),
+  DEPTS.map(x => { const r = followRows(x.d), pl = r.filter(y => y.x && y.x.note).length, dn = r.filter(y => y.x && y.x.status === "Done").length, no = r.length - pl;
+    return '<tr><td class="l">' + esc(x.d) + '</td><td>' + r.length + '</td><td>' + pl + '</td><td>' + dn + '</td><td>' + no + '</td><td>' + (!r.length ? chip("vg", "None needed") : !no ? chip("ex", "All have plans") : chip("un", no + " without a plan")) + '</td></tr>'; }).join(""));
+const noPlan = () => DEPTS.flatMap(x => followRows(x.d).filter(y => !(y.x && y.x.note)).map(y => ({ d: x.d, ...y })));
+const snap = prevSnapshot();
+const trendRows = deptRows.map(x => { const f = x.a.final, p = snap ? snap.scores[x.d] : clamp(f + ((DEPTS.findIndex(y => y.d === x.d) % 5) - 2) * 2.5); return { d: x.d, f, p }; }).filter(r => r.p != null);
+const trendTable = () => wrap(thl("Department") + th("Previous period", "This period", "Change"), trendRows.map(r => { const d = r.f - r.p;
+  return '<tr><td class="l">' + esc(r.d) + '</td><td>' + P(r.p) + '</td><td>' + P(r.f) + '</td><td>' + chip(d >= 1 ? "ex" : d <= -1 ? "un" : "vg", (d > 0 ? "&#9650; +" : d < 0 ? "&#9660; " : "= ") + d.toFixed(1) + " points") + '</td></tr>'; }).join(""));
+const alertItems = () => {
+  const t = alertT(), a = [];
+  deptRows.filter(x => x.a.final < t).forEach(x => a.push(["Department below " + t + "%", esc(x.d) + ": final score " + P(x.a.final)]));
+  lecRows.filter(x => x.f < t).forEach(x => a.push(["Lecturer below " + t + "%", esc(x.l) + ", " + esc(x.course) + " (" + esc(x.d) + "): " + P(x.f)]));
+  partRows.filter(x => x.p.rate < 50).forEach(x => a.push(["Low response", esc(x.d) + ": only " + P(x.p.rate) + " of students evaluated"]));
+  noData.forEach(d => a.push(["No results yet", esc(d)]));
+  noPlan().forEach(x => a.push(["No follow-up plan", esc(x.l) + ", " + esc(x.c) + " (" + esc(x.d) + "): " + P(x.f)]));
+  return a;
+};
+const heads = () => getUsers().filter(u => u.role === "head" && DEPTS.some(x => x.d === u.dept));
+const headTable = () => { const h = heads(); return h.length ? wrap(thl("Head", "Department") + th("Your evaluation"), h.map(u => { const done = hasDone(uid, "dean", u.name, "Department head");
+  return '<tr><td class="l">' + esc(u.name) + '</td><td class="l">' + esc(u.dept) + '</td><td>' + (done ? '<span class="done">&#10003; Evaluated</span>' : role !== "dean" ? '<span class="low">Evaluated by the dean</span>' : !periodOpen() ? '<span class="low">Closed</span>' : '<a class="eval" href="form_page.html?' + new URLSearchParams({ teacher: u.name, course: "Department head", type: "dean", dept: u.dept }) + '">Evaluate</a>') + '</td></tr>'; }).join("")) : '<p class="note">No department head accounts in ' + (role === "dean" ? "this college" : "the university") + ' yet. The administrator creates them.</p>'; };
+
+// ===== Release step =====
+function drawRelease() {
+  const rel = resultsReleased(), open = periodOpen();
+  const txt = rel ? "Results are released: heads and lecturers can see their results." : open ? "The evaluation period is still open. After it closes, you can check the results here and release them to heads and lecturers." : "The evaluation period is closed. Heads and lecturers cannot see results until the quality office releases them.";
+  $("release").innerHTML = '<p class="period" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><span>' + txt + '</span>' +
+    (role === "quality" ? (rel ? '<button class="btn-report alt" data-a="unrelease">Withdraw release</button>' : '<button class="btn-report" data-a="release"' + (open ? " disabled" : "") + '>Release results</button>') : "") + '</p>';
+}
+$("release").onclick = e => {
+  const b = e.target.closest("button[data-a]");
+  if (!b) return;
+  if (b.dataset.a === "release") { saveSnapshot(); setReleased(true); auditLog("Quality office released the results of " + periodText()); }
+  else { setReleased(false); auditLog("Quality office withdrew the release of the results of " + periodText()); }
+  drawRelease();
+};
+
+const box = (n, l) => '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>';
+const best = deptRows[0], worst = deptRows[deptRows.length - 1];
+$("period").textContent = periodOpen() ? "The evaluation period is still open (" + periodText() + "). Results may still change, so generate the final report after it is closed." : "Evaluation period: " + periodText() + ".";
+$("formula").textContent = "Final score (out of 100%) = " + weightsText() + ". Each evaluator's score out of 5 is first turned into a percent.";
+$("summary").innerHTML = deptRows.length
+  ? box(deptRows.length + " of " + DEPTS.length, "Departments with results") + box(uni.evals, "Total evaluations") + box(P(uni.final), (role === "dean" ? "College" : "University") + " final score (" + ratingPct(uni.final)[0] + ")") +
+    box(P(best.a.final), "Highest department: " + best.d) + (deptRows.length > 1 ? box(P(worst.a.final), "Lowest department: " + worst.d) : "")
+  : '<p class="note">No evaluation results yet.</p>';
+
+let tab = "dept", fq = "", fd = "", fy = "";
+const nAlerts = alertItems().length;
+const TABS = [["dept", "Departments"], ...(role === "quality" ? [["college", "Colleges"]] : []), ["lec", "Lecturers"], ["cat", "Categories"], ["part", "Participation"], ["follow", "Follow-up"], ["trend", "Trends"], ["alerts", "Alerts (" + nAlerts + ")"], ["heads", "Department heads"]];
+const sub = t => '<p class="sub" style="margin:0 0 12px">' + t + '</p>';
+const lecFiltered = () => lecRows.filter(x => (!fd || x.d === fd) && (!fy || x.k === fy) && (!fq || (x.l + " " + x.course + " " + x.d).toLowerCase().includes(fq.toLowerCase())));
+const PANELS = {
+  dept: () => sub("Ranked by final score. Click View to open the detailed results of a department.") + deptTable(true) + (noData.length ? '<p class="note" style="margin-top:12px">No results yet (' + noData.length + '): ' + noData.map(esc).join(", ") + '.</p>' : ""),
+  college: () => sub("Ranked by final score. A college counts only its departments that have results.") + collegeTable(true),
+  lec: () => { const ks = [...new Set(lecRows.map(x => x.k))].sort();
+    return sub("Every rated course. Search by lecturer, course or department, or filter by department and by year and semester.") + '<div class="form-row2" style="display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px"><input id="fq" value="' + esc(fq) + '" placeholder="Search lecturer, course or department" style="flex:2;min-width:220px;padding:9px;border:1px solid #a9bbd6;border-radius:8px"><select id="fd" style="padding:9px;border:1px solid #a9bbd6;border-radius:8px"><option value="">All departments</option>' + deptRows.map(x => '<option' + (fd === x.d ? " selected" : "") + '>' + esc(x.d) + '</option>').join("") + '</select><select id="fy" style="padding:9px;border:1px solid #a9bbd6;border-radius:8px"><option value="">All years and semesters</option>' + ks.map(k => '<option value="' + k + '"' + (fy === k ? " selected" : "") + '>' + ysName(k) + '</option>').join("") + '</select></div><div id="lt"></div>'; },
+  cat: () => sub("The student score of each area, as a percent. The weakest area of each row is shaded. Where many departments are weak in the same area, university-wide training may help.") + catTable(),
+  part: () => sub("How many of the students who could evaluate did so. A low response means the results may not represent the students. Lowest first.") + partTable(),
+  follow: () => sub("Heads record a plan for every lecturer below " + FOLLOWUP_BELOW + "%. This shows which departments acted.") + followTable() + (noPlan().length ? '<h3>Without a plan yet</h3>' + wrap(thl("Department", "Lecturer", "Course") + th("Final score"), noPlan().map(x => '<tr><td class="l">' + esc(x.d) + '</td><td class="l">' + esc(x.l) + '</td><td class="l">' + esc(x.c) + '</td><td>' + P(x.f) + '</td></tr>').join("")) : ""),
+  trend: () => sub(snap ? "Compared with the results saved when the quality office released " + esc(snap.label) + "." : "Sample numbers. When results are released, they are saved, and the next period is compared with them.") + trendTable(),
+  alerts: () => { const t = alertT(), a = alertItems();
+    return '<form class="form-row2" id="alertForm" style="display:flex;gap:10px;align-items:center;margin:0 0 14px;flex-wrap:wrap"><label for="at"><b>Alert when a final score is below</b></label><input id="at" type="number" min="20" max="100" step="1" value="' + t + '" style="width:90px;padding:8px;border:1px solid #a9bbd6;border-radius:8px"> %<button class="btn-report">Save</button></form>' +
+      (a.length ? wrap(thl("Alert", "Details"), a.map(x => '<tr><td class="l"><b>' + x[0] + '</b></td><td class="l">' + x[1] + '</td></tr>').join("")) : '<p class="note">No alerts. Everything is above the threshold.</p>'); },
+  heads: () => sub(role === "dean" ? "Department heads of your college. You evaluate them once in each evaluation period." : "Department heads and whether their dean has evaluated them.") + headTable()
+};
+function drawLec() { if ($("lt")) $("lt").innerHTML = lecTable(lecFiltered(), true) + (lecFiltered().length ? "" : '<p class="note">No course matches.</p>'); }
+function draw() {
+  $("tabs").innerHTML = TABS.map(([k, l]) => '<button class="mode' + (k === tab ? " on" : "") + '" data-tab="' + k + '">' + l + '</button>').join("");
+  if (!deptRows.length && tab !== "heads") { $("panel").innerHTML = '<p class="note">No evaluation results yet.</p>'; $("all").disabled = true; return; }
+  $("panel").innerHTML = PANELS[tab](); if (tab === "lec") drawLec();
+}
+$("tabs").onclick = e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; draw(); } };
+$("panel").onclick = e => { const b = e.target.closest("button[data-d]"); if (b) { sessionStorage.setItem("dept", b.dataset.d); location.href = "results.html"; } };
+$("panel").oninput = e => { if (e.target.id === "fq") { fq = e.target.value; drawLec(); } };
+$("panel").onchange = e => { if (e.target.id === "fd") { fd = e.target.value; drawLec(); } if (e.target.id === "fy") { fy = e.target.value; drawLec(); } };
+$("panel").onsubmit = e => { e.preventDefault(); if (e.target.id === "alertForm") { try { localStorage.setItem("alertBelow", String(Math.min(100, Math.max(20, +$("at").value || FOLLOWUP_BELOW)))); } catch (x) {} draw(); } };
+
+// ===== Report across departments =====
+function reportHtml() {
+  const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return '<div class="report">' +
+    '<div class="r-head"><img src="wallaga.png" alt="" onerror="this.remove()"><div><h1>' + (role === "dean" ? "College" : "University") + ' Lecturer Evaluation Report</h1><p>Wollega University: ' + (role === "dean" ? esc(college) : "all departments and colleges") + '</p></div></div>' +
+    '<div class="r-meta"><div><b>Date generated:</b> ' + today + '</div><div><b>Evaluation period:</b> ' + esc(periodText()) + '</div><div><b>Prepared for:</b> ' + (role === "dean" ? "Dean" : "Quality office") + '</div><div><b>Departments with results:</b> ' + deptRows.length + ' of ' + DEPTS.length + '</div></div>' +
+    '<div class="r-sum"><div>Total evaluations<br><b>' + uni.evals + '</b></div><div>Final score<br><b>' + P(uni.final) + ' (' + ratingPct(uni.final)[0] + ')</b></div><div>Highest department<br><b>' + esc(best.d) + ' (' + P(best.a.final) + ')</b></div>' + (deptRows.length > 1 ? '<div>Lowest department<br><b>' + esc(worst.d) + ' (' + P(worst.a.final) + ')</b></div>' : "") + '</div>' +
+    (role === "quality" ? '<h3>Colleges</h3>' + collegeTable(false) : "") + '<h3>Departments</h3>' + deptTable(false) +
+    '<h3>Student scores by area</h3>' + catTable() + '<h3>Participation</h3>' + partTable() +
+    '<h3>Highest rated lecturers</h3>' + lecTable(top) + (bottom.length ? '<h3>Lowest rated lecturers</h3>' + lecTable(bottom) : "") +
+    (noData.length ? '<p class="r-note">No results yet: ' + noData.map(esc).join(", ") + '.</p>' : "") +
+    '<p class="r-note">Final score (out of 100%) = ' + weightsText() + '. Each evaluator\'s score out of 5 is first turned into a percent. Averages are counted by the number of student evaluations. Only averages are shown, so individual answers stay anonymous. Courses with fewer than ' + MIN_EVALS + ' student evaluations are not rated.</p>' +
+    '<div class="r-sign"><div><span></span><i></i><small>Quality assurance office</small></div><div><span></span><i></i><small>Dean</small></div></div>' +
+  '</div>';
+}
+function csv() {
+  const cell = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const row = (name, extra, a, i) => [i + 1, name, ...extra, a.evals, ...T.map(([t]) => a.type(t) == null ? "" : a.type(t).toFixed(1)), a.final.toFixed(1), ratingPct(a.final)[0]];
+  const hdr = ["Rank", "Name", "College", "Evaluations", "Student %", "Head %", "Peer %", "Self %", "Final score %", "Rating"];
+  const lines = [["Departments"], hdr, ...deptRows.map((x, i) => row(x.d, [x.c], x.a, i)), ...(role === "quality" ? [[], ["Colleges"], hdr, ...collegeRows.map((x, i) => row(x.c, [""], x.a, i))] : []), [], ["Participation"], ["Department", "Evaluations", "Students who could evaluate", "Response %"], ...partRows.map(x => [x.d, x.p.ev, x.p.en, x.p.rate.toFixed(1)])];
+  const blob = new Blob(["\ufeff" + lines.map(l => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "evaluation-report.csv"; a.click(); URL.revokeObjectURL(a.href);
+}
+$("all").onclick = () => { $("certs").innerHTML = reportHtml(); $("certModal").hidden = false; document.body.classList.add("cert-open"); };
+$("certCsv").onclick = csv;
+$("certPrint").onclick = () => window.print();
+$("certClose").onclick = () => { $("certModal").hidden = true; document.body.classList.remove("cert-open"); };
+drawRelease();
+draw();
+})();
+</script>
+</body>
+</html>

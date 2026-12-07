@@ -1,8 +1,8 @@
 /* Header and background come from dept.css; this file styles the evaluation form */
 .bar nav .logout { background: #1672e8; color: #fff; border: 0; border-radius: 8px; padding: 9px 22px; margin-left: 28px; font-size: 15px; cursor: pointer; }
 .bar nav .logout:hover { background: #0f56b3; }
-.page { position: relative; z-index: 2; max-width: 880px; margin: 0 auto; padding: 24px 20px 60px; }
-.form-card { background: #fff; border-radius: 16px; padding: 22px 28px 30px; box-shadow: 0 12px 36px rgba(23,54,95,.14); }
+.page { position: relative; z-index: 2; max-width: 1500px; margin: 0 auto; padding: 32px 48px 60px; }
+.form-card { background: #fff; border-radius: 16px; padding: 28px 40px 36px; box-shadow: 0 12px 36px rgba(23,54,95,.14); }
 .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 h1 { margin: 0; font-size: 30px; max-width: none; color: var(--navy); }
 .back { color: var(--blue); font-weight: 600; text-decoration: none; font-size: 15px; }
@@ -13,11 +13,11 @@ h1 { margin: 0; font-size: 30px; max-width: none; color: var(--navy); }
 .fields input[readonly] { background: #e8ebef; border-color: #e8ebef; }
 .key { font-size: 14px; margin: 14px 0 10px; }
 .table-wrapper { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 15px; }
-th, td { border: 1px solid #c9d6ea; padding: 6px 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; }
+th, td { border: 1px solid #c9d6ea; padding: 9px 14px; }
 th { background: #dbe7f8; }
 th.cat { background: #e3ecf9; text-align: left; }
-td.c, th.r { text-align: center; width: 62px; }
+td.c, th.r { text-align: center; width: 90px; }
 td.c input { display: block; margin: 0 auto; width: 17px; height: 17px; }
 .comment { display: block; font-weight: 700; margin: 14px 0 6px; }
 textarea { width: 100%; padding: 10px 12px; border: 1px solid #a9bbd6; border-radius: 8px; font-size: 15px; resize: vertical; }
@@ -29,3 +29,17 @@ textarea { width: 100%; padding: 10px 12px; border: 1px solid #a9bbd6; border-ra
   .fields { grid-template-columns: 1fr; } .form-card { padding: 18px 14px 24px; } h1 { font-size: 24px; }
   table { font-size: 14px; } td.c, th.r { width: 46px; } .btns button { flex: 1; padding: 11px 10px; }
 }
+.kind { margin: 0 0 14px; color: var(--blue); font-weight: 700; font-size: 16px; }
+
+/* Automatic fields, anonymity note and confirmation window */
+.fields select:disabled { background: #e8ebef; border-color: #e8ebef; color: var(--navy); opacity: 1; }
+.anon { margin: 0 0 14px; padding: 10px 14px; background: #e0efff; border: 1px solid #85b7eb; border-radius: 8px; font-size: 15px; }
+.btns button:disabled { background: #9fb3d1; cursor: not-allowed; }
+.confirm { position: fixed; inset: 0; z-index: 60; background: rgba(10,30,62,.6); display: grid; place-items: center; padding: 16px; }
+.confirm[hidden] { display: none; }
+.confirm-box { background: #fff; border-radius: 16px; padding: 26px 28px; width: min(460px, 100%); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.confirm-box h2 { margin: 0 0 10px; font-size: 22px; color: var(--navy); }
+.confirm-box p { margin: 0; line-height: 1.5; }
+.cbtns { display: flex; gap: 12px; margin-top: 22px; }
+.cbtns button { flex: 1; border: 0; border-radius: 6px; color: #fff; padding: 11px 16px; font-size: 14px; font-weight: 700; letter-spacing: .05em; cursor: pointer; }
+@media (max-width: 700px) { .page { padding: 16px 12px 40px; } }
