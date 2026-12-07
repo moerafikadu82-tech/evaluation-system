@@ -4,25 +4,40 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Departments - Wollega University</title>
-<link rel="stylesheet" href="dept.css">
+<link rel="stylesheet" href="departments.css">
 </head>
 <body>
-<header class="bar"><div class="wrap">
-  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span>WOLLEGA UNIVERSITY</span></a>
-  <nav><a href="home.html">Home</a><a href="home.html#colleges">Evaluation</a><a href="#">Help</a></nav>
+<header class="top"><div class="wrap">
+  <a class="brand" href="home.html"><img src="wallaga.png" alt="Wollega University logo" onerror="this.remove()"><span><b>Wollega University</b><small>LECTURER EVALUATION</small></span></a>
+  <nav><a href="home.html">Home</a><a class="on" href="home.html#colleges">Evaluation</a><a href="#">Help</a></nav>
 </div></header>
 
-<main class="stage">
-  <div class="shape"></div>
-  <div class="photo"><span class="slogan">Knowledge<br>Innovation<br>A brighter<br>tomorrow</span></div>
-  <div class="wrap content">
-    <p class="eyebrow">WOLLEGA UNIVERSITY</p>
-    <h1 id="title"></h1>
-    <p class="sub">Select your department to continue.</p>
-    <div class="cards" id="cards"></div>
-    <a class="back" href="home.html#colleges">&larr; Back to colleges</a>
-  </div>
+<main>
+  <section class="hero"><div class="wrap">
+    <div>
+      <div class="eyebrow">Wollega University</div>
+      <h1 id="title"></h1>
+      <p class="sub">Select your department to continue.</p>
+    </div>
+    <div class="count">
+      <svg viewBox="0 0 270 270" aria-hidden="true"><circle cx="135" cy="135" r="40"/><circle cx="135" cy="135" r="70"/><circle cx="135" cy="135" r="100"/><circle cx="135" cy="135" r="130"/></svg>
+      <small>Department directory</small>
+      <b id="num"></b>
+      <span id="numLabel"></span>
+    </div>
+  </div></section>
+
+  <section class="pick"><div class="wrap">
+    <div>
+      <div class="label">Department directory</div>
+      <h2>Choose your department</h2>
+      <a class="btn-back" href="home.html#colleges"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>Back to colleges</a>
+    </div>
+    <nav class="list" id="list" aria-label="Departments"></nav>
+  </div></section>
 </main>
+
+<footer class="foot"><div class="wrap"><b>Wollega University</b><span>Lecturer Evaluation</span></div></footer>
 
 <script src="data.js"></script>
 <script>
@@ -35,15 +50,19 @@ const ICON = {
   "Informatics": '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'
 };
 const BOOK = '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>';
+const ARROW = '<svg class="arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>';
 const college = q("college");
 if (!COLLEGES[college]) location.replace("home.html");
 else {
+  const depts = COLLEGES[college];   // works for every college in data.js
   $("title").textContent = college;
-  COLLEGES[college].forEach(d => {
-    $("cards").innerHTML += '<a class="card" href="login_page.html?dept=' + encodeURIComponent(d) + '&college=' + encodeURIComponent(college) + '">' +
-      '<span class="circle"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#17365f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICON[d] || BOOK) + '</svg></span>' +
-      '<b>' + d + '</b></a>';
-  });
+  document.title = college + " - Departments - Wollega University";
+  $("num").textContent = String(depts.length).padStart(2, "0");
+  $("numLabel").textContent = depts.length === 1 ? "Department" : "Departments";
+  $("list").innerHTML = depts.map(d =>
+    '<a href="login_page.html?dept=' + encodeURIComponent(d) + '&college=' + encodeURIComponent(college) + '">' +
+    '<span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17365f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (ICON[d] || BOOK) + '</svg></span>' +
+    '<span>' + escHtml(d) + '</span>' + ARROW + '</a>').join("");
 }
 </script>
 </body>
