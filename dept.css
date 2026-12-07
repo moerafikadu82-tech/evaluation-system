@@ -28,7 +28,15 @@ h1 { font-size: 46px; margin: 12px 0 14px; max-width: 720px; }
 .back:hover { background: var(--blue); color: #fff; }
 @media (max-width: 800px) {
   .stage::after { width: 260px; height: 260px; } .photo, .slogan { display: none; } h1 { font-size: 32px; }
-  .brand { font-size: 17px; gap: 10px; } .brand img { width: 46px; height: 46px; } .bar nav a:not(:first-child) { display: none; }
+  .bar .wrap { height: auto; flex-wrap: wrap; padding: 10px 16px; gap: 8px 12px; }
+  .brand { font-size: 16px; gap: 10px; letter-spacing: .02em; } .brand img { width: 40px; height: 40px; }
+  .bar .wrap nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; width: 100%; }
+  .bar .wrap nav a { margin-left: 0; font-size: 14px; }
+  .bar .wrap nav a[href="#"] { display: none; }
+  .bar .wrap nav .logout { margin-left: auto; padding: 7px 16px; font-size: 14px; }
+  .stage { min-height: 0; } .stage.center { min-height: calc(100vh - 100px); }
+  .content { padding-top: 28px; padding-bottom: 36px; } .sub { font-size: 17px; margin-bottom: 24px; }
+  .back { margin-top: 30px; padding: 12px 20px; font-size: 16px; }
   .cards { grid-template-columns: repeat(2, 1fr); gap: 14px; } .circle { width: 72px; height: 72px; } .card b { font-size: 16px; }
 }
 

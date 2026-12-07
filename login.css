@@ -22,6 +22,12 @@
 .back:hover { background: none; color: #0a55b8; }
 .error { color: #b00020; background: #fde8e8; border: 1px solid #b00020; border-radius: 8px; padding: 8px; text-align: center; margin: 16px 0 0; }
 .error:empty { display: none; }
-@media (max-width: 600px) { .login-card { padding: 24px 20px; } .login-card h1 { font-size: 40px; } }
+@media (max-width: 600px) {
+  .center { padding: 24px 12px; }
+  .login-card { padding: 24px 18px; } .login-card h1 { font-size: 34px !important; }
+  .dept { font-size: 15px; } .login-card label { font-size: 16px; margin-top: 18px; }
+  .input span { width: 44px; } .input input, .input select { font-size: 16px; padding: 12px; }
+  .check { font-size: 16px; } .go { font-size: 17px; }
+}
 .input select { flex: 1; min-width: 0; border: 0; outline: 0; padding: 14px; font-size: 17px; background: #fff; color: var(--navy); }
 .demo { font-size: 14px; color: var(--muted); margin: 10px 0 0; }

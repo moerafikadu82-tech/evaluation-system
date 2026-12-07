@@ -70,3 +70,12 @@ td:nth-child(n+4) { text-align: center; }
 /* Year and semester group rows */
 tr.grp th { background: #dbe7f8; text-align: left; padding: 10px 14px; }
 .report tr.grp th { padding: 6px 8px; }
+
+@media (max-width: 700px) {
+  .tools { align-items: stretch; } .actions { width: 100%; }
+  .actions select, .actions .btn-report { flex: 1 1 100%; width: 100%; font-size: 16px; }
+  .summary { grid-template-columns: 1fr 1fr; gap: 10px; } .stat b { font-size: 24px; }
+  .cert-bar { flex-wrap: wrap; padding: 10px; } .cert-bar .btn-report { flex: 1 1 auto; }
+  .r-head h1 { font-size: 20px; } .r-sign { gap: 20px; }
+  .report { overflow-x: auto; }
+}

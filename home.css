@@ -69,7 +69,16 @@ footer a { color: #fff; margin-left: 22px; text-decoration: none; font-size: 13p
   .info .container { gap: 20px; } .strip { gap: 16px; padding: 18px 0; }
   .strip > div { border-left: 0; }
   h1 { font-size: 38px; } .hero { padding: 60px 0 100px; }
-  nav a:not(.login):not(.admin-btn) { display: none; } nav a.admin-btn { margin-left: 10px; padding: 10px 14px; } .topbar span + span { display: none; }
+  .topbar span + span { display: none; }
+  .nav { position: static; }
+  .nav .container { height: auto; flex-wrap: wrap; gap: 10px; padding-top: 10px; padding-bottom: 12px; }
+  .mark img { width: 42px; height: 42px; } .brand b { font-size: 17px; }
+  .nav nav { display: flex; gap: 8px; width: 100%; }
+  nav a:not(.login):not(.admin-btn) { display: none; }
+  nav a.admin-btn, nav a.login { flex: 1 1 auto; margin-left: 0; text-align: center; padding: 10px 8px; font-size: 13px; }
+  h2 { font-size: 28px; } section { padding: 44px 0; } .box { padding: 22px; }
+  .hero .container > div { max-width: none; } .lead { font-size: 17px; }
+  footer a { margin-left: 0; margin-right: 16px; }
   .sec-head { flex-direction: column; align-items: flex-start; }
 }
 @media (max-width: 800px) { .container { padding: 0 20px; } .topbar .container { padding: 11px 20px; } .cards { grid-template-columns: 1fr; gap: 16px; } }
